@@ -1,5 +1,6 @@
 mod worktree_discard;
 mod projects;
+mod setup;
 mod repository_operations;
 
 use projects::{Projects, RecentProjects, project_path};
@@ -143,6 +144,9 @@ pub fn run() {
             updates::get_update_settings,
             updates::check_app_update,
             updates::install_app_update,
+            setup::setup_completed,
+            setup::complete_setup,
+            setup::clone_setup_project,
             projects::open_project,
             projects::can_initialize_project,
             projects::initialize_project,
