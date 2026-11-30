@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal, on } from "solid-js";
+import { Show, createEffect, createSignal, on } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import { SectionIcon } from "~/components/ui/repository-icons";
 import { Button } from "~/components/ui/button";
@@ -77,7 +77,11 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
         <div class="flex justify-between gap-4 text-xs text-muted-foreground"><span>{t("setup.title")}</span><span aria-live="polite">{t("setup.step", { count: step() + 1, total: 4 })}</span></div>
         <h1 id="setup-heading" class="pt-2 text-2xl font-medium">{titles()[step()]}</h1>
         <p class="text-sm text-muted-foreground">{descriptions()[step()]}</p>
-        <div class="flex gap-1.5 pt-4" aria-hidden="true"><For each={[0, 1, 2, 3]}>{index => <span class={`h-0.5 flex-1 rounded ${index <= step() ? "bg-primary" : "bg-muted"}`} />}</For></div>
+        <div class="pt-4">
+          <div class="h-0.5 w-full bg-muted" role="progressbar" aria-label={t("setup.title")} aria-valuemin={0} aria-valuemax={4} aria-valuenow={step() + 1} aria-valuetext={t("setup.step", { count: step() + 1, total: 4 })}>
+            <div class="h-full bg-primary" style={{ width: `${(step() + 1) * 25}%` }} />
+          </div>
+        </div>
       </header>
       <div class="min-h-0 flex-1 overflow-y-auto"><div class="mx-auto w-full max-w-3xl px-6 pb-8 sm:px-8">
         <Show when={step() === 0}><div class="space-y-4">
