@@ -1,5 +1,5 @@
 import SetupWizard from "~/features/setup/setup-wizard";
-import { setupCompleted } from "~/lib/setup-preferences";
+import { completeSetup, setupCompleted } from "~/lib/setup-preferences";
 import AboutDialog from "~/components/sections/about-dialog";
 import OperationStatus from "~/components/sections/operation-status";
 import KeyboardShortcutsDialog from "~/components/sections/keyboard-shortcuts-dialog";
@@ -28,7 +28,8 @@ import RepositoryWorkspace from "~/features/repository/repository-workspace";
 
 function App() {
   const [isHistory, setIsHistory] = createSignal(new URLSearchParams(window.location.search).get("view") === "history");
-  const [setupOpen, setSetupOpen] = createSignal(new URLSearchParams(window.location.search).get("view") === "setup");
+  const [setupOpen, setSetupOpen] = createSignal(false);
+  const [setupNeeded, setSetupNeeded] = createSignal(new URLSearchParams(window.location.search).get("view") === "setup");
   const [updatesOpen, setUpdatesOpen] = createSignal(new URLSearchParams(window.location.search).get("view") === "updates");
   const [installingUpdate, setInstallingUpdate] = createSignal(false);
   const [projectSwitcherOpen, setProjectSwitcherOpen] = createSignal(false);
@@ -106,7 +107,7 @@ function App() {
           const recent = await git.getRecentProjects();
           if (disposed) return;
           setRecentProjects(recent);
-          if (recent.length === 0 && !await setupCompleted() && !disposed) setSetupOpen(true);
+          if (recent.length === 0 && !await setupCompleted() && !disposed) setSetupNeeded(true);
         } catch (failure) { setError(String(failure)); }
       }
     } catch { if (!disposed) setGitCheck("error"); }
@@ -115,6 +116,14 @@ function App() {
     if (busy()) return;
     setBusy(true);
     try { await checkGitInstallation(); }
+    finally { setBusy(false); }
+  }
+
+  async function skipSetup() {
+    if (busy()) return;
+    setBusy(true); setError("");
+    try { await completeSetup(); setSetupNeeded(false); }
+    catch (failure) { setError(String(failure)); }
     finally { setBusy(false); }
   }
 
@@ -201,10 +210,17 @@ function App() {
   return (
     <SidebarProvider open={true} onOpenChange={() => {}} class={isHistory() ? "" : "contents"}>
     <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 z-30 h-px bg-[hsl(var(--panel-divider)/0.55)]" />
+    <Show when={!setupOpen()} fallback={<SetupWizard onComplete={(action, path) => {
+      setSetupOpen(false); setSetupNeeded(false);
+      if (action === "open") {
+        if (path) void openRecentProject(path);
+        else void selectProject();
+      }
+    }} />}>
     <Show keyed when={isHistory() && history()} fallback={
       <main class="flex h-dvh w-full flex-col items-center gap-6 overflow-y-auto p-6 [justify-content:safe_center]">
         <Show when={!isHistory()} fallback={<p role="status" class="text-sm text-muted-foreground">{error() || t("common.loading")}</p>}>
-        <ProjectChooser choosingProject={choosingProject()} busy={busy()} recentProjects={recentProjects()}
+        <ProjectChooser setupNeeded={setupNeeded()} onSetup={() => setSetupOpen(true)} onSkipSetup={() => void skipSetup()} choosingProject={choosingProject()} busy={busy()} recentProjects={recentProjects()}
           ready={gitCheck() === "ready"} requirement={<GitRequirement state={gitCheck()} platform={gitPlatform()} onRetry={() => void retryGitCheck()} />}
           onSelectProject={() => void selectProject()} onOpenRecent={path => void openRecentProject(path)} />
         </Show>
@@ -215,13 +231,7 @@ function App() {
       <RepositoryWorkspace initialHistory={project} busy={busy()} onBusyChange={setBusy} installingUpdate={installingUpdate()}
         projectMenuOpen={projectSwitcherOpen()} onChangeProject={changeProject} onSettings={() => setSettingsOpen(true)} onRepositorySettings={() => setRepositorySettingsOpen(true)} />
     }</Show>
-    <Show when={setupOpen()}><SetupWizard onComplete={(action, path) => {
-      setSetupOpen(false);
-      if (action === "open") {
-        if (path) void openRecentProject(path);
-        else void selectProject();
-      }
-    }} /></Show>
+    </Show>
     <GitSettingsDialog repositoryOnly hasProject={isHistory() && Boolean(history())} open={repositorySettingsOpen()} onClose={() => setRepositorySettingsOpen(false)} />
     <GitSettingsDialog hasProject={isHistory() && Boolean(history())} open={settingsOpen()} onClose={() => setSettingsOpen(false)} />
     <Dialog open={updatesOpen()} onOpenChange={open => { if (!installingUpdate()) setUpdatesOpen(open); }}>

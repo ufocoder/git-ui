@@ -6,6 +6,9 @@ import { For, Show, type JSX } from "solid-js";
 import { Button } from "~/components/ui/button";
 
 type ProjectChooserProps = {
+  setupNeeded: boolean;
+  onSetup: () => void;
+  onSkipSetup: () => void;
   ready: boolean;
   requirement: JSX.Element;
   busy: boolean;
@@ -31,17 +34,26 @@ export default function ProjectChooser(props: ProjectChooserProps) {
         <p class="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
           {t("home.features")}<br class="hidden sm:block" /> {t("home.description")}
         </p>
-        <Button size="lg" class="mt-6 h-12 gap-3 rounded-lg px-6" onClick={props.onSelectProject} disabled={props.busy} aria-busy={props.busy}>
+        <Show when={!props.setupNeeded}><Button size="lg" class="mt-6 h-12 gap-3 rounded-lg px-6" onClick={props.onSelectProject} disabled={props.busy} aria-busy={props.busy}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 17V6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v2" />
             <path d="M5 11h16a1 1 0 0 1 1 1.3l-2 6A2.5 2.5 0 0 1 17.6 20H5a2 2 0 0 1-2-2l1-6a1 1 0 0 1 1-1Z" />
           </svg>
           <span aria-hidden="true" class="h-6 w-px shrink-0 bg-current opacity-30" />
           {props.choosingProject ? t("init.opening") : t("home.select")}
-        </Button>
+        </Button></Show>
         </Show>
       </section>
-      <Show when={props.ready && props.recentProjects.length > 0}>
+      <Show when={props.ready && props.setupNeeded}>
+        <section class="mx-auto max-w-lg space-y-4 text-center" aria-label={t("setup.title")}>
+          <p class="text-sm leading-relaxed text-muted-foreground">{t("setup.welcome-description")}</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <Button disabled={props.busy} onClick={props.onSetup}>{t("setup.start")}</Button>
+            <Button variant="ghost" disabled={props.busy} onClick={props.onSkipSetup}>{t("setup.skip")}</Button>
+          </div>
+        </section>
+      </Show>
+      <Show when={props.ready && !props.setupNeeded && props.recentProjects.length > 0}>
       <section aria-labelledby="recent-projects-title" class="mx-auto w-full max-w-lg">
         <div class="mb-2 flex items-center gap-3 px-3">
           <h2 id="recent-projects-title" class="shrink-0 text-xs font-medium text-muted-foreground">{t("home.recent")}</h2>

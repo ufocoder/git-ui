@@ -5,9 +5,8 @@ import ThemePreview from "~/components/sections/theme-preview";
 import { themes, theme, saveTheme } from "~/lib/theme-preferences";
 import { t } from "~/lib/i18n";
 
-export default function ThemeSettings(props: { draft: string; select: (theme: string) => void }) {
-  return <>
-    <div class="min-h-0 flex-1 overflow-y-auto pb-4 pr-2"><fieldset class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+export function ThemeGallery(props: { draft: string; select: (theme: string) => void; name?: string }) {
+  return <fieldset class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
       <legend class="sr-only">{t("theme.title")}</legend>
       <For each={themes}>{item => (
         <label class="relative min-w-0 cursor-pointer">
@@ -17,7 +16,7 @@ export default function ThemeSettings(props: { draft: string; select: (theme: st
             autocorrect="off"
             autocapitalize="off"
             autocomplete="off"
-            name="app-color-theme"
+            name={props.name ?? "app-color-theme"}
             class="peer sr-only"
             value={item.id}
             checked={props.draft === item.id}
@@ -32,7 +31,12 @@ export default function ThemeSettings(props: { draft: string; select: (theme: st
           </span>
         </label>
       )}</For>
-    </fieldset></div>
+    </fieldset>;
+}
+
+export default function ThemeSettings(props: { draft: string; select: (theme: string) => void }) {
+  return <>
+    <div class="min-h-0 flex-1 overflow-y-auto pb-4 pr-2"><ThemeGallery draft={props.draft} select={props.select} /></div>
     <DialogFooter class="shrink-0 gap-2 border-t bg-background pt-3">
       <Button type="button" disabled={props.draft === theme()} onClick={() => saveTheme(props.draft)}>{t("theme.apply")}</Button>
     </DialogFooter>
