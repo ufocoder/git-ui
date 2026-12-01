@@ -174,18 +174,44 @@ and publishing instructions.
 ## Checks
 
 ```sh
-npm run lint
-npx tsc --noEmit
-node --experimental-strip-types --test tests/*.test.mjs
-npm run build
-cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+npm test                          # frontend utilities and locales
+npm test -- tests/locales.test.mjs # a specific test file
+npm run check                     # lint, types, frontend tests/build, Rust tests
+npm run check -- --frontend        # frontend-only checks; also used by CI
 ```
 
-Use `npm run lint:fix` to apply automatic Oxlint fixes. Rust checks require the
-native dependencies for your operating system. CI runs frontend checks on Linux
-and native builds on macOS and Windows. The release workflow packages macOS
-installers for Apple Silicon and Intel, plus an NSIS installer for Windows x64.
+The test runner expands file names itself and enables TypeScript stripping, so
+commands work on Windows and macOS without shell glob differences. Checks stop
+on the first failure. The full command requires the native dependencies listed
+above. Windows native WebView scenarios remain a separate CI step; running the
+local check on macOS does not verify Windows UI behavior.
+
+Use `npm run lint:fix` for automatic lint fixes. CI also builds the native app on
+macOS and Windows; release packaging is described in [Releases](releases.md).
+
+## Development profile
+
+Both `npm run tauri -- dev` and `npm run tauri -- dev --live` use the separate
+identifier `com.ufocoder.git-ui.dev`. Release builds and native test builds keep
+their own identifiers. App preferences, onboarding state, recent projects and
+WebView storage are not copied from the installed application.
+
+The development profile is stored under:
+
+- macOS: `~/Library/Application Support/com.ufocoder.git-ui.dev`
+- Windows: `%APPDATA%/com.ufocoder.git-ui.dev`
+- Linux: `$XDG_DATA_HOME/com.ufocoder.git-ui.dev` (or `~/.local/share/com.ufocoder.git-ui.dev`)
+
+The launcher sets `GIT_CONFIG_GLOBAL` to `gitconfig` inside this directory, so
+editing global Git settings in development does not overwrite your personal Git
+configuration. Existing global credential helpers and signing settings are not
+copied; configure test values in the development profile if needed. Repository-local
+Git settings and operations still affect whichever repository you open: use disposable
+repositories for destructive tests.
+
+To repeat onboarding, stop the development app, back up and remove only
+`setup-completed` and `recent-projects.json` from this development profile, then
+restart it. Do not clear the installed application's profile.
 
 ## Styling
 

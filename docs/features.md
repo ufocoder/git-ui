@@ -2,21 +2,59 @@
 
 [Back to README](../README.md)
 
+## First-run setup
+
+Git must be installed and available in `PATH`. On a fresh profile, the start
+screen offers **Set up** and **Skip**. The full-screen wizard has four steps:
+
+1. **Language and font size.** Choose English, Russian, or Simplified Chinese and
+   adjust the interface text size. Changes apply immediately.
+2. **Color theme.** Choose a palette from the preview gallery; it applies immediately.
+3. **Git author details.** Review the existing name and email. **Save and continue**
+   saves edited fields to global Git configuration, which affects other repositories
+   using those settings. Skipping this step does not write the draft values.
+4. **First project.** Open a local folder, clone a repository, or finish without
+   a project. A folder without a Git repository can be initialized after confirmation.
+
+Use **Back** to revisit a step or **Skip** to proceed without saving Git author
+drafts. Appearance changes already applied remain in effect. Completing or
+skipping setup is remembered between launches. Existing profiles with recent
+projects go directly to the usual start screen. All preferences remain available
+in Settings afterward.
+
+### Cloning a repository
+
+On the final wizard step, choose **Clone repository**, enter its HTTPS or SSH URL,
+select the parent folder, and enter a new folder name. The app creates the folder,
+clones the repository, and opens it after success. An existing destination folder
+is never overwritten. Partial files are kept if cloning fails; use a different
+folder name for another attempt or inspect the partial folder first.
+
+Authentication uses Git's existing SSH setup and credential helpers. The app
+does not provide an interactive Git password console. Keep credentials out of
+shared screenshots and logs.
+
 ## Projects and settings
 
 Open a local folder to work with a repository. If it has no Git repository,
-the app offers to initialize one. Git must be installed and available in `PATH`.
-The start screen displays up to three recent projects. Click the repository
-name to switch projects in the same window.
+the app offers to initialize one. The start screen displays up to three recent
+projects. Click the repository name to switch projects in the same window.
 
-Settings support Russian (the default) and English, as well as local and global
-Git configuration: author name, email, default branch, pull behavior, fetch pruning,
-automatic upstream setup, and line endings. Empty configuration fields inherit
-Git defaults. Choose the default light/dark theme or a Night Owl Light, Rosé Pine
-Moon, Noctis Hibernus, or macOS Modern Light palette in Settings. The color theme
-takes effect when you click **Apply** and persists between launches. Settings are split into
-Appearance (theme and language) and Git (local/global configuration). Recent projects are stored in `recent-projects.json` in the Tauri
-app-data directory.
+Settings include **Appearance** (language and font size), **Themes** (palette
+previews), and **Global Git** configuration. Supported interface languages are
+English, Russian, and Simplified Chinese; first launch follows a supported system
+language preference. Theme changes in Settings take effect when you choose
+**Apply**; the wizard applies them immediately.
+
+Git settings include author name, email, signing, default branch, pull behavior,
+fetch pruning, automatic upstream setup, and line endings. Repository-specific Git
+settings are available separately and take precedence over global values. Empty
+fields use inherited configuration where available. Recent projects and setup
+completion are stored in the application's data directory.
+
+Development builds launched through the project script use an isolated app
+profile and global Git configuration. See [Development profile](development.md#development-profile)
+before testing setup or changing Git preferences in development.
 
 ## Commit tree
 

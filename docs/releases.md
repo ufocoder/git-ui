@@ -28,7 +28,9 @@ Replace `0.1.0` with the new application version. An existing tag must point to
 exactly the commit being built. Published releases cannot be overwritten; use a
 new version instead.
 
-The workflow validates versions, runs checks, creates a draft, and builds:
+The workflow validates versions, runs the same `npm run check -- --frontend`
+command as CI (lint, types, all frontend utility/locale/release tests, and build),
+creates a draft, and builds:
 
 | Platform | Architecture | Installers |
 | --- | --- | --- |

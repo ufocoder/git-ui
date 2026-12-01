@@ -16,7 +16,7 @@ Available in **English, Russian, and Simplified Chinese**.
 
 ## Built for everyday Git work
 
-I built GIT UI for my own work a  nd use it on my own repositories. It will always
+I built GIT UI for my own work and use it on my own repositories. It will always
 be free to use. You can read the source in this repository, inspect the release
 workflow, or build the app yourself.
 
@@ -30,6 +30,7 @@ workflow, or build the app yourself.
 
 ## Features
 
+- Set up language, appearance, and Git identity; open or clone your first project.
 - Browse and search commit history across local and remote branches.
 - Review unified or split diffs; stage files, folders, or individual hunks.
 - Create, amend, and sign commits using your configured GPG or SSH key.
@@ -42,7 +43,12 @@ workflow, or build the app yourself.
 
 1. Install Git if it is missing from your system.
 2. Download the installer for macOS (Apple Silicon or Intel) or Windows (x64).
-3. Open GIT UI, choose a project, and select a local Git repository.
+3. Open GIT UI and choose **Set up** to select a language, font size, theme, and Git author details. You can skip setup or individual steps.
+4. Open a local folder or clone a repository on the final setup step. You can also finish without a project and open one later from the start screen.
+
+Setup writes Git author details only when you choose **Save and continue**;
+these are global Git settings. See the [user guide](docs/features.md#first-run-setup)
+for the complete setup and cloning flow.
 
 Git must be installed separately. Commit signing uses the keys and signing agent
 you have configured in Git.
@@ -64,6 +70,10 @@ Fixes, translations, and feature contributions are welcome through
 [pull requests](https://github.com/ufocoder/git-ui/pulls). For larger changes,
 open an issue first to discuss the approach. See the development guide below
 for local setup and checks.
+
+For development, `npm run tauri -- dev` uses a separate app profile and global Git
+configuration. Run `npm run check` for the shared checks. See the
+[development guide](docs/development.md#development-profile) for details.
 
 GIT UI is available under the [MIT license](LICENSE).
 
