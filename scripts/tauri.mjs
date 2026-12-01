@@ -1,3 +1,4 @@
+import { developmentArguments, prepareDevelopmentProfile, usesDevelopmentProfile } from './development-profile.mjs';
 import { spawn } from 'node:child_process';
 import { rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -10,8 +11,12 @@ const args = process.argv.slice(2);
 const isolated = usesDevelopmentSnapshot(args);
 const snapshot = isolated ? await createDevelopmentSnapshot(root) : null;
 const cli = createRequire(import.meta.url).resolve('@tauri-apps/cli/tauri.js');
-const forwarded = args[0] === 'dev' ? args.filter(arg => arg !== '--live') : args;
+const forwarded = developmentArguments(args);
 const environment = { ...process.env };
+if (usesDevelopmentProfile(args)) {
+  Object.assign(environment, await prepareDevelopmentProfile());
+  console.log('Using an isolated development app profile and global Git configuration.');
+}
 if (isolated) {
   // Reuse compiled dependencies, but embed assets and locale data from the snapshot.
   environment.CARGO_TARGET_DIR = path.resolve(root, environment.CARGO_TARGET_DIR || 'src-tauri/target');

@@ -9,13 +9,13 @@ export function usesDevelopmentSnapshot(args) {
 export async function createDevelopmentSnapshot(root, temporaryRoot = tmpdir()) {
   const snapshot = await mkdtemp(path.join(temporaryRoot, 'git-ui-runtime-'));
   try {
-    const sourceDirectories = new Set(['src', 'src-tauri', 'locales', 'scripts', 'public']);
+    const sourceDirectories = new Set(['src', 'src-tauri', 'locales', 'scripts', 'public', 'website']);
     const configurationFiles = new Set(['package.json', 'package-lock.json', 'settings.json', 'index.html', 'tsconfig.json', 'tsconfig.node.json', 'postcss.config.js', 'postcss.config.cjs', 'tailwind.config.cjs', 'vite.config.ts', 'ui.config.json']);
     for (const entry of await readdir(root, { withFileTypes: true })) {
       if (entry.isDirectory() && sourceDirectories.has(entry.name)) {
         await cp(path.join(root, entry.name), path.join(snapshot, entry.name), {
           recursive: true,
-          filter: file => !['target', 'node_modules', '.git', '.updater'].includes(path.basename(file)),
+          filter: file => !['target', 'node_modules', '.git', '.updater', 'dist'].includes(path.basename(file)),
         });
       } else if (entry.isFile() && configurationFiles.has(entry.name)) {
         await cp(path.join(root, entry.name), path.join(snapshot, entry.name));
