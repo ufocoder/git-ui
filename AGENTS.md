@@ -16,7 +16,7 @@
 - Separate UI, state, and Git operations; reuse shared logic and avoid repeatedly traversing large lists.
 - Use virtualization, limited concurrent loading, and correct cache invalidation for large diffs, trees, and conflicts.
 - Add all new user-facing strings to the English, Russian, and Chinese locales.
-- Validate changes with appropriate tests. Main checks: `npm run lint`, `npx tsc --noEmit`, `node --test tests/*.test.mjs`, `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml`.
+- Validate changes with appropriate tests. Run `npm run check` for lint, types, frontend tests/build, and Rust tests; `npm run check -- --frontend` skips Rust. Use `npm test` for frontend tests.
 - Check the landing page offline with `node website/scripts/build.mjs --offline`.
 - Account for Windows and macOS differences in paths, line endings, processes, and Git behavior. Passing local tests does not replace CI verification.
 - Test destructive Git scenarios only in disposable repositories with an isolated profile, never in user projects.

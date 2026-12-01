@@ -13,7 +13,10 @@
     "test:native": "node tests/native/smoke.mjs",
     "lint:fix": "oxlint --fix --max-warnings=0 .",
     "site:build": "node website/scripts/build.mjs",
-    "site:dev": "vite website/dist --port 1422"
+    "site:dev": "vite website/dist --port 1422",
+    "test": "node scripts/test.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs"
   },
   "license": "MIT",
   "dependencies": {

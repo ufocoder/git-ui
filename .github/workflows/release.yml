@@ -40,12 +40,8 @@ jobs:
           RELEASE_EVENT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: node .github/scripts/release-meta.mjs
       - run: npm ci
-      - run: npm run lint
-      - run: npx tsc --noEmit
-      - name: Test frontend utilities and locales
-        run: node --experimental-strip-types --test tests/file-tree.test.mjs tests/locales.test.mjs
-      - name: Test release validation
-        run: node --test tests/release-meta.test.mjs tests/updater-manifest.test.mjs tests/release-notes.test.mjs
+      - name: Check frontend
+        run: npm run check -- --frontend
       - name: Prepare release notes
         run: node .github/scripts/release-notes.mjs "${{ steps.meta.outputs.tag }}" release-body.md
       - name: Validate updater signing secret

@@ -32,17 +32,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Test frontend utilities and locales
-        run: node --experimental-strip-types --test tests/*.test.mjs
-
-      - name: Build frontend
-        run: npm run build
+      - name: Check frontend
+        run: npm run check -- --frontend
 
   tauri:
     name: Tauri build (${{ matrix.name }})
