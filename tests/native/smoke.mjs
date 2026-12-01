@@ -1,3 +1,4 @@
+import { runSetupScenarios } from "./setup-scenarios.mjs";
 import { prepareRiskRepositories, runRiskScenarios } from "./risk-scenarios.mjs";
 // Drives the built application through its native WebView; no mocked Git IPC.
 import assert from 'node:assert/strict';
@@ -14,7 +15,10 @@ const root=await mkdtemp(join(tmpdir(),'git-ui-native-'));
 const settings=join(process.env.APPDATA,'com.ufocoder.git-ui.e2e');
 const repo=join(root,'smoke-project'), second=join(root,'history-project');
 const artifacts=resolve('test-results/native');await mkdir(artifacts,{recursive:true});
-function git(path,...args){return execFileSync('git',['-C',path,...args],{encoding:'utf8'}).trim();}
+const globalConfig=join(root,'gitconfig');await writeFile(globalConfig,'');
+const testEnvironment={...process.env,GIT_CONFIG_GLOBAL:globalConfig,GIT_CONFIG_NOSYSTEM:'1',GIT_TERMINAL_PROMPT:'0'};
+const app=resolve(process.env.GIT_UI_E2E_APP??'src-tauri/target/debug/git-ui.exe');
+function git(path,...args){return execFileSync('git',['-C',path,...args],{encoding:'utf8',env:testEnvironment}).trim();}
 for(const path of [repo,second]){
  await mkdir(path);git(path,'init');git(path,'config','user.name','UI Test');git(path,'config','user.email','ui@example.com');git(path,'config','commit.gpgsign','false');
  await writeFile(join(path,'file.txt'),'base\n');git(path,'add','.');git(path,'commit','-m','Initial commit');
@@ -22,10 +26,9 @@ for(const path of [repo,second]){
 const fixtures=await prepareRiskRepositories(root,second,git);
 await writeFile(join(repo,'file.txt'),'changed\n');
 await mkdir(settings);
-await writeFile(join(settings,'recent-projects.json'),JSON.stringify([repo,second,fixtures.rebase]));
 await writeFile(join(settings,'language.json'),'"en"');
 const driver=spawn('msedgedriver.exe',['--port=4444','--verbose',`--log-path=${join(artifacts,'edge-driver.log')}`],{
- env:{...process.env,TAURI_AUTOMATION:'true',TAURI_WEBVIEW_AUTOMATION:'true'},stdio:['ignore','pipe','pipe'],
+ env:{...testEnvironment,TAURI_AUTOMATION:'true',TAURI_WEBVIEW_AUTOMATION:'true'},stdio:['ignore','pipe','pipe'],
 });
 driver.on('error',error=>{console.error('Unable to start Edge WebDriver:',error);});
 let logs='';driver.stdout.on('data',chunk=>{logs+=chunk;});driver.stderr.on('data',chunk=>{logs+=chunk;});
@@ -71,10 +74,22 @@ async function switchProject(name){
  await element(`//button[@aria-label=${JSON.stringify('Switch project: '+name)}]`);
 }
 
+async function startSession(){
+ const created=await request('/session',{capabilities:{alwaysMatch:{browserName:'webview2',pageLoadStrategy:'eager','ms:edgeOptions':{binary:app}}}});
+ session=created.sessionId;
+}
+async function stopSession(){
+ if(!session)return;
+ await command('',undefined,'DELETE');session=undefined;
+ await delay(500);
+}
+
 try{
  await until(()=>request('/status'),'WebDriver startup');
- const created=await request('/session',{capabilities:{alwaysMatch:{browserName:'webview2',pageLoadStrategy:'eager','ms:edgeOptions':{binary:resolve(process.env.GIT_UI_E2E_APP??'src-tauri/target/debug/git-ui.exe')}}}});
- session=created.sessionId;
+ await startSession();
+ await runSetupScenarios({startSession,stopSession,command,element,click,fill,until,screenshot,settings,root,repo,git,globalConfig,app});
+ await writeFile(join(settings,'recent-projects.json'),JSON.stringify([repo,second,fixtures.rebase]));
+ await startSession();
  await click(xpath('smoke-project'));await contains('Initial commit');
  await click(xpath('Changes'));
  await click('//*[@data-testid="stage-file.txt"]/*[last()]');
@@ -100,7 +115,7 @@ try{
  assert.ok(!String(await command('/source')).includes('UI smoke commit'));
  await screenshot('project-switch');
  await runRiskScenarios({command,element,click,fill,contains,screenshot,until,git,repo,history:second,switchProject,refresh},fixtures);
- console.log('Native UI smoke passed: staging, commit, external refresh, discard backup, Stash, project switch.');
+ console.log('Native UI smoke passed: onboarding, skip/restart, theme, Git identity, clone, staging, commit, discard, Stash, project switch and risk scenarios.');
 }catch(error){console.error('Native UI failure:',error);if(session){await screenshot('failure').catch(()=>{});await writeFile(join(artifacts,'failure.xml'),String(await command('/source').catch(()=>'')));}throw error;}
 finally{
  if(session)await command('',undefined,'DELETE').catch(()=>{});

@@ -36,7 +36,10 @@ then drives its WebView through a matching Edge WebDriver.
 There is no mocked Git IPC. The suite uses disposable repositories and an isolated
 application profile under a separate test application identifier; it must never run against user repositories.
 
-Covered: opening a recent project, staging, creating a commit, refreshing after
+Covered: first-run onboarding, skipping and completing setup, theme and Git identity
+persistence after application restarts, and cloning a local fixture through the
+native folder picker. Tests use an isolated global Git config and never write the
+runner's personal identity. Then opening a recent project, staging, creating a commit, refreshing after
 an external edit, discarding with a Stash backup, applying that backup, and switching
 projects. Risk scenarios also cover confirmed hard reset, selecting and squashing
 a linear commit range, restoring the original history, rebasing onto another
