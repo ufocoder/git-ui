@@ -739,5 +739,18 @@
   "setup.open-folder": "打开文件夹",
   "setup.open-description": "项目已保存在此计算机上",
   "setup.clone-description": "从 GitHub、GitLab 或其他服务器下载项目",
-  "setup.project-later": "您也可以稍后从开始页面打开项目。"
+  "setup.project-later": "您也可以稍后从开始页面打开项目。",
+  "setup.clone-busy": "已有克隆操作正在进行。",
+  "setup.folder-auto": "文件夹名称根据 URL 自动填写，您可以修改。",
+  "setup.folder-custom": "更改 URL 时将保留您设置的文件夹名称。",
+  "setup.clone-cancelling": "正在取消…",
+  "setup.clone-cancelled": "克隆已取消",
+  "setup.clone-cancelled-note": "应用不会删除已下载的部分文件。请返回并选择其他文件夹名称后重试。",
+  "setup.clone-connecting": "正在连接仓库…",
+  "setup.clone-counting": "正在统计对象",
+  "setup.clone-compressing": "正在压缩对象",
+  "setup.clone-receiving": "正在接收对象",
+  "setup.clone-resolving": "正在处理差异",
+  "setup.clone-checkout": "正在准备文件",
+  "setup.clone-items": "{count} / {total}"
 }

@@ -739,5 +739,18 @@
   "setup.open-folder": "Открыть папку",
   "setup.open-description": "Проект уже находится на этом компьютере",
   "setup.clone-description": "Скачать проект с GitHub, GitLab или другого сервера",
-  "setup.project-later": "Проект можно открыть и позже со стартового экрана."
+  "setup.project-later": "Проект можно открыть и позже со стартового экрана.",
+  "setup.clone-busy": "Клонирование уже выполняется.",
+  "setup.folder-auto": "Имя папки подставлено из URL; его можно изменить.",
+  "setup.folder-custom": "Ваше имя папки сохранится при изменении URL.",
+  "setup.clone-cancelling": "Отмена…",
+  "setup.clone-cancelled": "Клонирование отменено",
+  "setup.clone-cancelled-note": "Приложение не удаляет частично загруженные файлы. Вернитесь назад и выберите другое имя папки для повторной попытки.",
+  "setup.clone-connecting": "Подключение к репозиторию…",
+  "setup.clone-counting": "Подсчёт объектов",
+  "setup.clone-compressing": "Сжатие объектов",
+  "setup.clone-receiving": "Получение объектов",
+  "setup.clone-resolving": "Обработка изменений",
+  "setup.clone-checkout": "Подготовка файлов",
+  "setup.clone-items": "{count} из {total}"
 }

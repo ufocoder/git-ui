@@ -1,6 +1,7 @@
 mod worktree_discard;
 mod projects;
 mod setup;
+mod clone_job;
 mod repository_operations;
 
 use projects::{Projects, RecentProjects, project_path};
@@ -121,6 +122,7 @@ pub fn run() {
         })
         .manage(updates::PendingUpdate::default())
         .manage(Projects::default())
+        .manage(clone_job::CloneJobs::default())
         .manage(RecentProjects::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -146,7 +148,8 @@ pub fn run() {
             updates::install_app_update,
             setup::setup_completed,
             setup::complete_setup,
-            setup::clone_setup_project,
+            clone_job::clone_setup_project,
+            clone_job::cancel_setup_clone,
             projects::open_project,
             projects::can_initialize_project,
             projects::initialize_project,
@@ -201,6 +204,7 @@ pub fn run() {
         ])
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<clone_job::CloneJobs>().cancel_window(window.label());
                 window.state::<Projects>().remove(window.label());
             }
         })

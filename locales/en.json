@@ -739,5 +739,18 @@
   "setup.open-folder": "Open folder",
   "setup.open-description": "The project is already on this computer",
   "setup.clone-description": "Download a project from GitHub, GitLab or another server",
-  "setup.project-later": "You can also open a project later from the start screen."
+  "setup.project-later": "You can also open a project later from the start screen.",
+  "setup.clone-busy": "Another clone is already running.",
+  "setup.folder-auto": "Folder name is suggested from the URL; you can edit it.",
+  "setup.folder-custom": "Your folder name will be kept when the URL changes.",
+  "setup.clone-cancelling": "Cancelling…",
+  "setup.clone-cancelled": "Clone cancelled",
+  "setup.clone-cancelled-note": "The app has kept any partial files. Go back and choose a different folder name to try again.",
+  "setup.clone-connecting": "Connecting to repository…",
+  "setup.clone-counting": "Counting objects",
+  "setup.clone-compressing": "Compressing objects",
+  "setup.clone-receiving": "Receiving objects",
+  "setup.clone-resolving": "Resolving deltas",
+  "setup.clone-checkout": "Preparing files",
+  "setup.clone-items": "{count} of {total}"
 }

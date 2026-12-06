@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, on } from "solid-js";
+import { Show, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { open } from "@tauri-apps/plugin-dialog";
 import { SectionIcon } from "~/components/ui/repository-icons";
 import { Button } from "~/components/ui/button";
@@ -9,7 +9,9 @@ import { theme, saveTheme } from "~/lib/theme-preferences";
 import { git, type GitSettings } from "~/lib/git";
 import { t } from "~/lib/i18n";
 import { setupIdentityChanges } from "~/lib/setup-identity";
-import { cloneSetupProject, completeSetup } from "~/lib/setup-preferences";
+import { CLONE_CANCELLED, repositoryFolderName, type CloneProgress } from "~/lib/clone-progress";
+import CloneProgressView from "./clone-progress-view";
+import { cancelSetupClone, cloneSetupProject, completeSetup, watchCloneProgress } from "~/lib/setup-preferences";
 
 export default function SetupWizard(props: { onComplete: (action: "home" | "open", path?: string) => void }) {
   const [step, setStep] = createSignal(0);
@@ -22,6 +24,30 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
   const [url, setUrl] = createSignal("");
   const [parent, setParent] = createSignal("");
   const [folder, setFolder] = createSignal("");
+  const [folderEdited, setFolderEdited] = createSignal(false);
+  const [cloneId, setCloneId] = createSignal("");
+  const [progress, setProgress] = createSignal<CloneProgress>();
+  const [cancelling, setCancelling] = createSignal(false);
+  const [cancelled, setCancelled] = createSignal(false);
+  let disposed = false;
+  let unlistenProgress: (() => void) | undefined;
+  function stopProgressListener() {
+    const stop = unlistenProgress; unlistenProgress = undefined; stop?.();
+  }
+  onCleanup(() => {
+    disposed = true; stopProgressListener();
+    if (cloneId()) void cancelSetupClone(cloneId()).catch(() => {});
+  });
+  function changeUrl(value: string) {
+    setUrl(value);
+    if (!folderEdited()) setFolder(repositoryFolderName(value));
+  }
+  async function cancelClone() {
+    if (!cloneId() || !progress() || cancelling()) return;
+    setCancelling(true);
+    try { await cancelSetupClone(cloneId()); }
+    catch (failure) { setError(String(failure)); setCancelling(false); }
+  }
   createEffect(on(step, value => { if (value === 2 && !settings()) void loadIdentity(); }));
   async function loadIdentity() {
     setPending(true); setError("");
@@ -61,14 +87,26 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
   async function clone(event: SubmitEvent) {
     event.preventDefault();
     if (pending()) return;
-    setPending(true); setError("");
+    const id = crypto.randomUUID();
+    setPending(true); setError(""); setCancelled(false); setProgress(undefined); setCloneId(id);
     try {
-      const path = await cloneSetupProject(url(), parent(), folder().trim());
+      const stop = await watchCloneProgress(value => { if (!disposed && value.id === cloneId()) setProgress(value); });
+      if (disposed) { stop(); return; }
+      unlistenProgress = stop;
+      const path = await cloneSetupProject(id, url(), parent(), folder().trim());
+      if (disposed) return;
       // A completion-write failure must not make the user repeat a successful clone.
-      try { await completeSetup(); } catch { /* The project remains available in recent projects after opening. */ }
-      props.onComplete("open", path);
-    } catch (failure) { setError(String(failure)); }
-    finally { setPending(false); }
+      try { await completeSetup(); } catch { /* Opening the project also stores it in recent projects. */ }
+      if (!disposed) props.onComplete("open", path);
+    } catch (failure) {
+      if (!disposed) {
+        if (String(failure) === CLONE_CANCELLED) setCancelled(true);
+        else setError(String(failure));
+      }
+    } finally {
+      stopProgressListener();
+      if (!disposed) { setCloneId(""); setPending(false); setCancelling(false); }
+    }
   }
   const titles = () => [t("setup.appearance-title"), t("theme.title"), t("setup.git-title"), t("setup.project-title")];
   const descriptions = () => [t("setup.appearance-description"), t("setup.theme-description"), t("setup.git-description"), t("setup.project-description")];
@@ -107,21 +145,25 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
           </Button>
           <p class="pt-2 text-xs text-muted-foreground">{t("setup.project-later")}</p>
         </div>}>
-          <form id="setup-clone" class="space-y-3" onSubmit={event => void clone(event)}>
-            <TextField value={url()} onChange={setUrl} disabled={pending()}><TextFieldLabel>{t("setup.clone-url")}</TextFieldLabel><TextFieldInput required autocomplete="off" placeholder="https://github.com/owner/project.git" /></TextField>
+          <Show when={cloneId() || cancelled()} fallback={<form id="setup-clone" class="space-y-3" onSubmit={event => void clone(event)}>
+            <TextField value={url()} onChange={changeUrl} disabled={pending()}><TextFieldLabel>{t("setup.clone-url")}</TextFieldLabel><TextFieldInput required autocomplete="off" placeholder="https://github.com/owner/project.git" /></TextField>
             <div class="space-y-1"><p class="text-sm">{t("setup.clone-parent")}</p><Button variant="outline" class="h-auto w-full justify-start whitespace-normal break-all text-left" disabled={pending()} onClick={() => void chooseParent()}>{parent() || t("setup.choose-folder")}</Button></div>
-            <TextField value={folder()} onChange={setFolder} disabled={pending()}><TextFieldLabel>{t("setup.clone-folder")}</TextFieldLabel><TextFieldInput required autocomplete="off" /></TextField>
+            <TextField value={folder()} onChange={value => { setFolderEdited(true); setFolder(value); }} disabled={pending()}><TextFieldLabel>{t("setup.clone-folder")}</TextFieldLabel><TextFieldInput required autocomplete="off" /></TextField>
+            <p class="text-xs text-muted-foreground">{folderEdited() ? t("setup.folder-custom") : t("setup.folder-auto")}</p>
             <p class="text-xs text-muted-foreground">{t("setup.clone-note")}</p>
-          </form>
+          </form>}>
+            <CloneProgressView progress={progress()} cancelled={cancelled()} folder={folder()} parent={parent()} />
+          </Show>
         </Show></Show>
         <Show when={error()}><p role="alert" class="mt-4 whitespace-pre-wrap break-all text-sm text-destructive">{error()}</p></Show>
       </div></div>
       <footer class="shrink-0 border-t bg-muted/30"><div class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 px-6 py-4 sm:px-8">
-        <Button variant="ghost" class={step() === 0 ? "invisible" : ""} disabled={pending() || step() === 0} onClick={() => { setError(""); if (cloning()) setCloning(false); else setStep(step() - 1); }}>{t("setup.back")}</Button>
+        <Button variant="ghost" class={step() === 0 ? "invisible" : ""} disabled={pending() || step() === 0} onClick={() => { setError(""); if (cancelled()) { setCancelled(false); setProgress(undefined); } else if (cloning()) setCloning(false); else setStep(step() - 1); }}>{t("setup.back")}</Button>
         <div class="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" disabled={pending()} onClick={() => { if (step() < 3) { setError(""); setStep(step() + 1); } else void finish("home"); }}>{step() === 3 ? t("setup.home") : t("setup.skip")}</Button>
           <Show when={step() < 3}><Button disabled={pending() || (step() === 2 && !settings())} onClick={() => void next()}>{pending() ? t("common.loading") : step() === 2 ? t("setup.save-next") : t("setup.next")}</Button></Show>
-          <Show when={step() === 3 && cloning()}><Button type="submit" form="setup-clone" disabled={pending() || !parent() || !url().trim() || !folder().trim()}>{pending() ? t("setup.cloning") : t("setup.clone")}</Button></Show>
+          <Show when={cloneId()}><Button variant="outline" disabled={!progress() || cancelling()} onClick={() => void cancelClone()}>{cancelling() ? t("setup.clone-cancelling") : t("common.cancel")}</Button></Show>
+          <Show when={step() === 3 && cloning() && !cloneId() && !cancelled()}><Button type="submit" form="setup-clone" disabled={pending() || !parent() || !url().trim() || !folder().trim()}>{pending() ? t("setup.cloning") : t("setup.clone")}</Button></Show>
         </div>
       </div></footer>
   </main>;

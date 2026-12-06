@@ -41,7 +41,7 @@ pub(super) fn git(path: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 pub(super) fn git_bytes(path: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    run(path, args, None, &[], None).map_err(|error| error.user_message())
+    run(path, args, None, &[], None, None).map_err(|error| error.user_message())
 }
 
 pub(super) fn git_with_input(
@@ -50,7 +50,7 @@ pub(super) fn git_with_input(
     input: &str,
     env: &[(&str, &str)],
 ) -> Result<String, String> {
-    let bytes = run(path, args, Some(input), env, None).map_err(|error| error.user_message())?;
+    let bytes = run(path, args, Some(input), env, None, None).map_err(|error| error.user_message())?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
@@ -59,9 +59,19 @@ pub(super) fn git_cancellable(
     args: &[&str],
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<String, String> {
-    run(path, args, None, &[], Some(cancelled))
+    run(path, args, None, &[], Some(cancelled), None)
         .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
         .map_err(|error| error.user_message())
+}
+
+pub(crate) fn git_streaming(
+    path: &Path,
+    args: &[&str],
+    cancelled: &std::sync::atomic::AtomicBool,
+    observer: process::StderrObserver,
+) -> Result<(), String> {
+    run(path, args, None, &[("LC_ALL", "C"), ("LANG", "C")], Some(cancelled), Some(observer))
+        .map(|_| ()).map_err(|error| error.user_message())
 }
 
 fn run(
@@ -70,6 +80,7 @@ fn run(
     input: Option<&str>,
     env: &[(&str, &str)],
     cancelled: Option<&std::sync::atomic::AtomicBool>,
+    observer: Option<process::StderrObserver>,
 ) -> Result<Vec<u8>, GitCommandError> {
     let log_id = terminal_log::begin(path, args);
     // Large immutable branch snapshots can exceed the OS argument-size limit.
@@ -128,8 +139,12 @@ fn run(
     let network = args
         .iter()
         .any(|arg| matches!(*arg, "fetch" | "push" | "pull" | "ls-remote" | "clone"));
-    let output = if network {
+    let never_cancelled = std::sync::atomic::AtomicBool::new(false);
+    let output = if network && cancelled.is_none() && observer.is_none() {
         process::output_with_timeout(&mut command, input, std::time::Duration::from_secs(120))
+    } else if network || observer.is_some() {
+        process::output_streaming(&mut command, input, cancelled.unwrap_or(&never_cancelled),
+            network.then_some(std::time::Duration::from_secs(120)), observer)
     } else if let Some(cancelled) = cancelled {
         process::output_cancellable(&mut command, input, cancelled)
     } else if let Some(input) = input {

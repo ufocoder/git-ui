@@ -46,7 +46,7 @@ pub(crate) fn output_cancellable(
     input: Option<String>,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> std::io::Result<std::process::Output> {
-    output_controlled(command, input, cancelled, None)
+    output_streaming(command, input, cancelled, None, None)
 }
 
 pub(crate) fn output_with_timeout(
@@ -54,19 +54,23 @@ pub(crate) fn output_with_timeout(
     input: Option<String>,
     timeout: std::time::Duration,
 ) -> std::io::Result<std::process::Output> {
-    output_controlled(
+    output_streaming(
         command,
         input,
         &std::sync::atomic::AtomicBool::new(false),
         Some(timeout),
+        None,
     )
 }
 
-fn output_controlled(
+pub(crate) type StderrObserver = Box<dyn FnMut(&[u8]) + Send>;
+
+pub(crate) fn output_streaming(
     command: &mut Command,
     input: Option<String>,
     cancelled: &std::sync::atomic::AtomicBool,
     timeout: Option<std::time::Duration>,
+    observer: Option<StderrObserver>,
 ) -> std::io::Result<std::process::Output> {
     use std::{
         io::{Read, Write},
@@ -82,7 +86,7 @@ fn output_controlled(
         command.stdin(Stdio::piped());
     }
     #[cfg(unix)]
-    if timeout.is_some() {
+    {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
@@ -90,14 +94,21 @@ fn output_controlled(
     let mut child = command.spawn()?;
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
-    let read = |mut stream: Box<dyn Read + Send>| {
+    let read = |mut stream: Box<dyn Read + Send>, mut observer: Option<StderrObserver>| {
         std::thread::spawn(move || {
             let mut data = Vec::new();
-            stream.read_to_end(&mut data).map(|_| data)
+            let mut chunk = [0; 4096];
+            loop {
+                let size = stream.read(&mut chunk)?;
+                if size == 0 { break; }
+                if let Some(observer) = &mut observer { observer(&chunk[..size]); }
+                data.extend_from_slice(&chunk[..size]);
+            }
+            Ok::<_, std::io::Error>(data)
         })
     };
-    let out = read(Box::new(stdout));
-    let err = read(Box::new(stderr));
+    let out = read(Box::new(stdout), None);
+    let err = read(Box::new(stderr), observer);
     let writer = input.and_then(|input| {
         child
             .stdin
@@ -106,33 +117,21 @@ fn output_controlled(
     });
     let status = loop {
         if timeout.is_some_and(|limit| started.elapsed() >= limit) {
-            // End SSH / credential-helper descendants as well: they inherit pipes.
-            #[cfg(unix)]
-            let _ = background("kill")
-                .args(["-KILL", "--", &format!("-{}", child.id())])
-                .status();
-            #[cfg(windows)]
-            let _ = background("taskkill")
-                .args(["/PID", &child.id().to_string(), "/T", "/F"])
-                .status();
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_tree(&mut child);
             break Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
                 "Git network operation timed out",
             ));
         }
         if cancelled.load(Ordering::Relaxed) {
-            let _ = child.kill();
-            let _ = child.wait();
+            terminate_tree(&mut child);
             break Err(interrupted());
         }
         match child.try_wait() {
             Ok(Some(status)) => break Ok(status),
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             Err(error) => {
-                let _ = child.kill();
-                let _ = child.wait();
+                terminate_tree(&mut child);
                 break Err(error);
             }
         }
@@ -159,6 +158,16 @@ fn output_controlled(
     })
 }
 
+fn terminate_tree(child: &mut std::process::Child) {
+    // Descendants inherit pipes; terminating only Git can leave cancellation stuck.
+    #[cfg(unix)]
+    let _ = background("kill").args(["-KILL", "--", &format!("-{}", child.id())]).status();
+    #[cfg(windows)]
+    let _ = background("taskkill").args(["/PID", &child.id().to_string(), "/T", "/F"]).status();
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 #[cfg(test)]
 mod cancellable_tests {
     use super::*;
@@ -181,7 +190,11 @@ mod cancellable_tests {
         std::io::stderr()
             .write_all(&vec![b'y'; 256 * 1024])
             .unwrap();
-        if mode == "wait" {
+        if mode == "tree" {
+            let _descendant = child("wait").stdout(Stdio::inherit()).stderr(Stdio::inherit()).spawn().unwrap();
+            writeln!(std::io::stderr(), "descendant-ready").unwrap();
+        }
+        if mode == "wait" || mode == "tree" {
             std::thread::sleep(Duration::from_secs(30));
         }
     }
@@ -227,4 +240,20 @@ mod cancellable_tests {
         assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
         assert!(start.elapsed() < Duration::from_secs(3));
     }
+    #[test]
+    fn streaming_cancellation_reaps_descendants_that_hold_pipes_open() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let cancel = flag.clone();
+        let mut received = Vec::new();
+        let start = Instant::now();
+        let result = output_streaming(&mut child("tree"), None, &flag, Some(Duration::from_secs(5)), Some(Box::new(move |chunk| {
+            received.extend_from_slice(chunk);
+            if received.windows(b"descendant-ready".len()).any(|part| part == b"descendant-ready") {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        })));
+        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
+        assert!(start.elapsed() < Duration::from_secs(5));
+    }
+
 }

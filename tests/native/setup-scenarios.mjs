@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { readFile, writeFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -57,6 +59,21 @@ export async function runSetupScenarios(ctx) {
  await click(exact('Choose folder'));
  await exec('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',resolve('tests/native/select-folder.ps1'),'-AppPath',app,'-Folder',root],{timeout:30000});
  await element(`//button[contains(normalize-space(.),${JSON.stringify(root.split(/[\\/]/).pop())})]`);
+ const nameField='//input[ancestor::*[@id="setup-clone"] and @required][last()]';
+ const value=async selector=>command(`/element/${await element(selector)}/property/value`);
+ assert.equal(await value(nameField),'smoke-project','clone name is suggested from the URL');
+ await fill(nameField,'manual-name');
+ await fill('#setup-clone input[autocomplete="off"]',repo+'.git','css selector');
+ assert.equal(await value(nameField),'manual-name','editing URL must preserve a custom folder name');
+ // A silent loopback remote keeps the process alive long enough to cancel through UI.
+ const server=createServer(()=>{});server.listen(0,'127.0.0.1');await once(server,'listening');
+ try {
+  await fill('#setup-clone input[autocomplete="off"]',`http://127.0.0.1:${server.address().port}/waiting.git`,'css selector');
+  await fill(nameField,'cancelled-clone');await click(exact('Clone repository'));
+  await click(exact('Cancel'));await element('//*[@role="status" and normalize-space(.)="Clone cancelled"]');
+  await screenshot('setup-clone-cancelled');await click(exact('Back'));
+ } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ await fill('#setup-clone input[autocomplete="off"]',repo,'css selector');
  await fill('//input[ancestor::*[@id="setup-clone"] and @required][last()]','wizard-clone');
  await click(exact('Clone repository'));
  await element('//button[@aria-label="Switch project: wizard-clone"]');
