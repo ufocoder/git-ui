@@ -2,13 +2,14 @@ import type { CommitFlowState, CommitRequest } from "~/features/changes/commit-f
 import FileActionsProvider from "~/components/sections/file-actions-provider";
 import { LayoutScope, readPanelSizes, validPanelSizes } from "~/lib/layout-preferences";
 import { t } from "~/lib/i18n";
-import { Match, Show, Suspense, Switch, createSignal, lazy } from "solid-js";
+import { Match, Show, Suspense, Switch, createEffect, createSignal, lazy } from "solid-js";
 import { Resizable, ResizablePanel, ResizableHandle } from "~/components/ui/resizable";
 import type { History, HistoryScope, RepositoryMode, StashAction } from "~/lib/git";
 import { createCommitDraft, createConflictDraft, createHistorySearch } from "~/lib/repository-drafts";
 const StashWorkspace = lazy(() => import("~/features/stash/stash-workspace"));
 const ConflictResolution = lazy(() => import("~/features/conflicts/conflict-resolution"));
 const CommitTable = lazy(() => import("~/features/history/commit-table"));
+import { Button } from "~/components/ui/button";
 import WorktreeCommit from "~/features/changes/worktree-commit";
 import TerminalPanel from "~/components/sections/terminal-panel";
 
@@ -32,6 +33,8 @@ type RepositoryContentProps = {
   onBusyChange: (busy: boolean) => void;
 };
 export default function RepositoryContent(props: RepositoryContentProps) {
+  const [review, setReview] = createSignal(false);
+  createEffect(() => setReview(!props.history.conflicts.length));
   const commitDraft = createCommitDraft();
   const conflictDraft = createConflictDraft();
   const historySearch = createHistorySearch();
@@ -56,7 +59,15 @@ export default function RepositoryContent(props: RepositoryContentProps) {
             <WorktreeCommit onSubmitCommit={props.onSubmitCommit} commitPhase={props.commitPhase} draft={commitDraft} history={props.history} disabled={props.disabled} onBusyChange={props.onBusyChange} onCommitted={props.onHistoryChange} onCommitCreated={() => props.onModeChange("history")} />
           </Match>
           <Match when={props.mode === "conflicts"}>
-            <ConflictResolution draft={conflictDraft} history={props.history} disabled={props.disabled} onHistoryChange={props.onHistoryChange} onBusyChange={props.onBusyChange} onRefresh={props.onRefresh} onCreateCommit={() => props.onModeChange("commit")} />
+            <div class="flex h-full min-h-0 flex-col">
+              <div class="flex shrink-0 gap-1 border-b px-4 py-1">
+                <Button size="sm" variant={review() ? "ghost" : "secondary"} onClick={() => setReview(false)}>{t("conflict.resolve-tab")} · {props.history.conflicts.length}</Button>
+                <Button size="sm" variant={review() ? "secondary" : "ghost"} onClick={() => setReview(true)}>{t("conflict.review")}</Button>
+              </div>
+              <div class="min-h-0 flex-1"><Show when={review()} fallback={<ConflictResolution draft={conflictDraft} history={props.history} disabled={props.disabled} onHistoryChange={props.onHistoryChange} onBusyChange={props.onBusyChange} onRefresh={props.onRefresh} onCreateCommit={() => props.onModeChange("commit")} />}>
+                <WorktreeCommit onSubmitCommit={props.onSubmitCommit} commitPhase={props.commitPhase} draft={commitDraft} history={props.history} disabled={props.disabled} onBusyChange={props.onBusyChange} onCommitted={props.onHistoryChange} />
+              </Show></div>
+            </div>
           </Match>
           <Match when={props.mode === "stash"}>
             <StashWorkspace listMount={props.stashListMount} actionsMount={props.stashActionsMount} history={props.history} disabled={props.disabled} onAction={props.onStash} />

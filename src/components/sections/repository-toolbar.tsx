@@ -99,7 +99,7 @@ export default function RepositoryToolbar(props: RepositoryToolbarProps) {
             </div>
           </div>
           </Show>
-          <Show when={props.mode === "commit"}>
+          <Show when={props.mode === "commit" && !props.history?.operation && !props.history?.conflicts.length}>
             <Button variant="ghost" class="h-control-toolbar gap-2 px-control-sm-x" onClick={props.onStashAll}
               disabled={props.busy || !props.history?.has_changes || !props.history.tip || Boolean(props.history.operation)} title={t("stash.save-changes")}>
               {t("stash.title")}

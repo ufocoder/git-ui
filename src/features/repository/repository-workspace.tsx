@@ -105,12 +105,14 @@ export default function RepositoryWorkspace(props: {
   });
   createEffect(() => {
     const project = history();
+    if (project.operation && repositoryMode() === "commit") setRepositoryMode("conflicts");
+    if (!project.operation && !project.conflicts.length && repositoryMode() === "conflicts") setRepositoryMode(project.has_changes ? "commit" : "history");
     if (project.git_lfs_missing || (!project.has_changes && repositoryMode() === "commit")) setRepositoryMode("history");
   });
   function changeRepositoryMode(mode: RepositoryMode) {
     if (history().git_lfs_missing && mode !== "history") return;
-    if (mode === "commit" && !history().has_changes) return;
-    if (mode === "conflicts" && !history().conflicts.length) return;
+    if (mode === "commit" && (!history().has_changes || Boolean(history().operation))) return;
+    if (mode === "conflicts" && !history().conflicts.length && !history().operation) return;
     if (mode === "stash" && !history().stashes.length) return;
     setRepositoryMode(mode);
     if (mode === "conflicts" || mode === "commit" || mode === "stash") void refreshHistory();
@@ -227,7 +229,7 @@ export default function RepositoryWorkspace(props: {
         <Show when={history()?.operation}>{operation => <Show when={repositoryMode() === "commit" || repositoryMode() === "conflicts" || !history().has_changes} fallback={
           <div class="flex shrink-0 items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2" role="status">
             <p class="text-xs text-muted-foreground">{t("operation.status", { kind: operation().kind, sha: operation().commit.slice(0, 8) })}</p>
-            <Button size="sm" variant="ghost" disabled={busy()} onClick={() => changeRepositoryMode(operation().conflicts ? "conflicts" : "commit")}>{t("operation.open")}</Button>
+            <Button size="sm" variant="ghost" disabled={busy()} onClick={() => changeRepositoryMode("conflicts")}>{t("operation.open")}</Button>
           </div>
         }>
           <CommitOperationBar history={history()} disabled={busy()} onShowConflicts={repositoryMode() === "conflicts" ? undefined : () => changeRepositoryMode("conflicts")} onExecute={runCommitOperation} />

@@ -1,3 +1,4 @@
+import { conflictTextBlocks, hasConflictMarkers, resolveTextBlock } from "~/lib/conflict-resolution-text";
 import { createConflictSession } from "~/lib/conflict-session";
 import { FileViewToggle } from "~/components/ui/file-view-toggle";
 import { readFilePresentation, saveFilePresentation } from "~/lib/file-presentation";
@@ -33,6 +34,7 @@ export default function ConflictResolution(props: Props) {
   const [draft, setDraft] = state.text;
   const [choice, setChoice] = state.choice;
   const [loading, setLoading] = createSignal(false);
+  const [markerWarning, setMarkerWarning] = createSignal(false);
   const [pending, setPending] = createSignal(false);
   const [navigation, setNavigation] = createSignal<{ kind: "file"; path: string } | { kind: "refresh" }>();
   const [resolved, setResolved] = state.resolved;
@@ -43,6 +45,19 @@ export default function ConflictResolution(props: Props) {
     return file ? { base: file.base.exists ? file.base.text ?? "" : "", ours: file.ours.text ?? "", theirs: file.theirs.text ?? "" } : undefined;
   });
   const analysis = createConflictAnalysis(source, draft);
+  const textBlocks = createMemo(() => analysis.ready() ? conflictTextBlocks(draft()) : []);
+  const activeTextBlock = () => {
+    if (!analysis.ready()) return undefined;
+    const target = analysis().targets[currentBlock()]?.result;
+    return target && textBlocks().find(block => block.start <= target.end && block.end >= target.start);
+  };
+  function chooseBlock(side: "ours" | "theirs" | "both") {
+    const block = activeTextBlock();
+    if (!block || disabled() || !data()?.editable) return;
+    setChoice("manual");
+    setDraft(resolveTextBlock(draft(), block, side));
+    setNavigationTick(value => value + 1);
+  }
   const blockCount = () => analysis().targets.length;
   createEffect(() => setCurrentBlock(index => Math.max(0, Math.min(index, blockCount() - 1))));
   function navigateBlock(index: number) {
@@ -69,7 +84,7 @@ export default function ConflictResolution(props: Props) {
   });
   async function load(path: string) {
     loadedPath = path;
-    setCurrentBlock(0);
+    setCurrentBlock(0); setMarkerWarning(false);
     const request = ++generation;
     setLoading(true); setData(undefined); setChoice("manual"); setDraft("");
     try {
@@ -100,14 +115,23 @@ export default function ConflictResolution(props: Props) {
     setChoice(side);
     if (data()?.editable && value.exists && value.text !== null) setDraft(value.text);
   }
-  async function save() {
+  async function save(confirmed = false) {
     const current = data();
     if (!current || disabled() || !current.supported || (choice() === "manual" && !current.editable)) return;
+    const text = choice() === "manual" ? draft() : chosenVersion()?.text ?? "";
+    if (!deleting() && hasConflictMarkers(text) && !confirmed) { setMarkerWarning(true); return; }
+    setMarkerWarning(false);
     setPending(true); props.onBusyChange(true);
     try {
       const result = await session.save(current, choice(), draft());
       if (!mounted || !result) return;
-      setData(undefined); setDraft(""); setResolved(true); props.onHistoryChange(result);
+      const files = props.history.conflicts;
+      const index = files.findIndex(file => file.path === current.file.path);
+      const remaining = new Set(result.conflicts.map(file => file.path));
+      const next = [...files.slice(index + 1), ...files.slice(0, index)].find(file => remaining.has(file.path));
+      setData(undefined); setDraft(""); setResolved(true);
+      if (next) setSelected(next.path);
+      props.onHistoryChange(result);
     } catch { /* Preserve the draft; the terminal explains the failure. */ }
     finally { setPending(false); props.onBusyChange(false); }
   }
@@ -138,7 +162,7 @@ export default function ConflictResolution(props: Props) {
           <Show when={!loading()} fallback={<p class="p-4 text-sm text-muted-foreground" role="status">{t("details.loading-diff")}</p>}>
             <Show when={data()} fallback={<p class="p-4 text-sm text-muted-foreground">{t("conflict.select-file")}</p>}>{current => <section class="flex h-full min-h-0 flex-col">
               <PanelHeader class="h-[var(--panel-header-height)] flex-nowrap overflow-x-auto px-3">
-                <h3 class="flex min-w-0 flex-1"><FilePathLabel path={current().file.path} /></h3>
+                <h3 class="flex min-w-0 flex-1"><FilePathLabel class="[&>span:first-child]:font-semibold [&>span:first-child]:text-foreground" path={current().file.path} /></h3>
                 <div class="flex shrink-0 items-center gap-1">
                   <Show when={blockCount() > 0}>
                     <Button size="icon" variant="ghost" class="size-7" disabled={currentBlock() === 0} aria-label={t("conflict-nav.previous")} onClick={() => navigateBlock(currentBlock() - 1)}>↑</Button>
@@ -154,18 +178,28 @@ export default function ConflictResolution(props: Props) {
                     <ConflictSide current={currentBlock()} changes={analysis().theirs} target={analysis().targets[currentBlock()]?.theirs} navigation={navigationTick()} identity={`${current().file.path}:theirs`} title={t("conflict.theirs")} version={current().theirs} disabled={disabled() || !current().supported} onChoose={() => choose("theirs")} button={t("conflict.use-theirs")} />
                   </div>
                 </ResizablePanel>
-                <ResizableHandle withHandle aria-label={t("conflict.result")} />
+                <ResizableHandle withHandle class="bg-muted-foreground/30 data-[orientation=vertical]:h-px" aria-label={t("conflict.result")} />
                 <ResizablePanel minSize={0.25} class="flex min-h-0 flex-col overflow-hidden">
+                  <Show when={current().editable && !deleting()}>
+                    <PanelHeader class="gap-2 px-3">
+                      <h4>{t("conflict.result")}</h4>
+                      <div class="flex flex-wrap gap-1">
+                        <Button size="sm" variant="ghost" class="h-7 text-xs" disabled={disabled() || !activeTextBlock()} onClick={() => chooseBlock("ours")}>{t("conflict.block-ours")}</Button>
+                        <Button size="sm" variant="ghost" class="h-7 text-xs" disabled={disabled() || !activeTextBlock()} onClick={() => chooseBlock("theirs")}>{t("conflict.block-theirs")}</Button>
+                        <Button size="sm" variant="ghost" class="h-7 text-xs" disabled={disabled() || !activeTextBlock()} onClick={() => chooseBlock("both")}>{t("conflict.block-both")}</Button>
+                      </div>
+                    </PanelHeader>
+                  </Show>
                   <Show when={current().editable && !deleting() && (choice() === "manual" || chosenVersion()?.text !== null)} fallback={
                     <div class="min-h-0 flex-1 overflow-auto bg-muted/30 p-3 text-sm text-muted-foreground">
                       {!current().supported ? t("conflict.unsupported") : deleting() ? t("conflict.delete-description") : choice() === "ours" ? t("conflict.ours-selected") : choice() === "theirs" ? t("conflict.theirs-selected") : t("conflict.readonly")}
                     </div>
                   }>
-                    <ConflictCode current={currentBlock()} changes={analysis().result} markers={analysis().markers} target={analysis().targets[currentBlock()]?.result} navigation={navigationTick()} identity={`${current().file.path}:result`} text={draft()} label={t("conflict.result")} tone="result" editable disabled={disabled()} onChange={value => { setChoice("manual"); setDraft(value); }} />
+                    <ConflictCode current={currentBlock()} changes={analysis().result} markers={analysis().markers} target={analysis().targets[currentBlock()]?.result} navigation={navigationTick()} identity={`${current().file.path}:result`} text={draft()} label={t("conflict.result")} tone="result" hideHeader editable disabled={disabled()} onChange={value => { setChoice("manual"); setDraft(value); }} />
                   </Show>
                   <div class="panel-actions flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-2">
                     <p class="text-xs text-muted-foreground">{t("conflict.save-description")}</p>
-                    <Button size="sm" class="h-control-toolbar px-control-sm-x" variant={deleting() ? "destructive" : "default"} disabled={disabled() || !current().supported || (choice() === "manual" && !current().editable)} onClick={() => void save()}>{pending() ? t("common.saving") : deleting() ? t("conflict.delete-and-resolve") : t("conflict.save")}</Button>
+                    <Button size="sm" class="h-control-toolbar px-control-sm-x" variant={deleting() ? "destructive" : "default"} disabled={disabled() || !current().supported || (choice() === "manual" && !current().editable)} onClick={() => void save()}>{pending() ? t("common.saving") : deleting() ? t("conflict.delete-and-resolve") : props.history.conflicts.length > 1 ? t("conflict.save-next") : t("conflict.save")}</Button>
                   </div>
                 </ResizablePanel>
               </Resizable>
@@ -174,6 +208,11 @@ export default function ConflictResolution(props: Props) {
         </ResizablePanel>
       </Resizable>
     </Show>
+    <Dialog open={markerWarning()} onOpenChange={setMarkerWarning}>
+      <DialogContent><DialogHeader><DialogTitle>{t("conflict.markers-title")}</DialogTitle><DialogDescription>{t("conflict.markers-description")}</DialogDescription></DialogHeader>
+        <DialogFooter class="gap-2"><Button variant="outline" onClick={() => setMarkerWarning(false)}>{t("conflict.keep-editing")}</Button><Button variant="destructive" disabled={disabled()} onClick={() => void save(true)}>{t("conflict.save-anyway")}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog open={Boolean(navigation())} onOpenChange={value => { if (!value) setNavigation(undefined); }}>
       <DialogContent><DialogHeader><DialogTitle>{t("conflict.discard-title")}</DialogTitle><DialogDescription>{t("conflict.discard-description")}</DialogDescription></DialogHeader>
         <DialogFooter class="gap-2"><Button variant="outline" onClick={() => setNavigation(undefined)}>{t("common.cancel")}</Button><Button variant="destructive" onClick={() => void discardDraft()}>{t("conflict.discard")}</Button></DialogFooter>

@@ -22,7 +22,7 @@ import FileDiffView from "~/components/sections/file-diff-view";
 export default function WorktreeCommit(props: WorktreeCommitProps) {
   const [presentation, setPresentation] = createSignal(readFilePresentation());
   const panelSizes = untrack(() => readPanelSizes(props.history?.path ?? "global", props.onCommitted ? "changes.files" : "history.worktree", [0.5, 0.5]));
-  const composerVisible = () => Boolean(props.onCommitted && !props.history?.operation);
+  const composerVisible = () => Boolean(props.onCommitted && !props.history?.operation && !props.history?.conflicts.length);
   const [composerSizes, setComposerSizes] = createSignal(untrack(() => readPanelSizes(props.history?.path ?? "global", "changes.composer", [0.75, 0.25])));
   const {
     sign, setSign, amendTarget, amendConfirmed, setAmendConfirmed, toggleAmend,

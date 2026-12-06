@@ -70,13 +70,13 @@ export async function runRiskScenarios(ctx, fixtures) {
  assert.equal(await readFile(join(fixtures.rebase,'feature.txt'),'utf8'),'feature\n');assert.equal(await readFile(join(fixtures.rebase,'main.txt'),'utf8'),'main\n');
  assert.equal(git(fixtures.rebase,'status','--porcelain'),'');await dialogClosed();await screenshot('rebase-result');
  // Resolve a real merge conflict and finish the merge from the application.
- await fixtures.prepareConflict();await refresh();await contains('Conflicts');
- await click('//nav//button[contains(.,"Conflicts")]');
+ await fixtures.prepareConflict();await refresh();await contains('Resolve operation');
+ await click('//nav//button[contains(.,"Resolve operation") or contains(.,"Conflicts")]');
  await click('//*[@data-file-scroll]//*[self::button or @role="treeitem"][contains(.,"file.txt")]');
- await click(exact('Whole file: current'));await click(exact('Save and mark resolved'));
+ await click(exact('Use entire current file'));await click(exact('Save resolution'));
  await until(()=>git(fixtures.conflict,'diff','--name-only','--diff-filter=U')==='','conflict staged');
  assert.equal(await readFile(join(fixtures.conflict,'file.txt'),'utf8'),'ours\n');
- await screenshot('conflict-resolved');await click(exact('Continue'));
+ await screenshot('conflict-resolved');await click(exact('Finish merge'));
  await until(()=>git(fixtures.conflict,'rev-list','--parents','-n','1','HEAD').split(' ').length===3,'merge completed');
  assert.equal(git(fixtures.conflict,'status','--porcelain'),'');await screenshot('merge-completed');
 }

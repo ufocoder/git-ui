@@ -5,7 +5,7 @@ export type AnalysisPort = { send: (request: ConflictAnalysisRequest) => void; d
 type Connect = (receive: (response: ConflictAnalysisResponse) => void, fail: () => void) => AnalysisPort;
 
 export function createConflictAnalysisClient(
-  publish: (analysis: ConflictAnalysis | undefined, source: ConflictSource | undefined) => void,
+  publish: (analysis: ConflictAnalysis | undefined, source: ConflictSource | undefined, text?: string) => void,
   connect: Connect,
   delay = 150,
 ) {
@@ -15,7 +15,7 @@ export function createConflictAnalysisClient(
   let fallback = createConflictAnalyzer();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const receive = (response: ConflictAnalysisResponse) => {
-    if (requests.isCurrent(response.id)) publish(response.analysis, source);
+    if (requests.isCurrent(response.id)) publish(response.analysis, source, text);
   };
   function run(request: ConflictAnalysisRequest) {
     if (disposed) return;

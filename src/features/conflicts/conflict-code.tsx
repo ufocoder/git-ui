@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { textLines, visibleConflictLines, visibleLineBlocks, type LineBlock } from "~/lib/conflict-lines";
 import { TextField, TextFieldTextArea } from "~/components/ui/text-field";
 
-type Props = { text: string; label: string; identity: string; tone: "ours" | "theirs" | "result"; editable?: boolean; disabled?: boolean; onChange?: (value: string) => void; current: number; changes: LineBlock[]; markers?: LineBlock[]; target?: LineBlock; navigation: number };
+type Props = { text: string; label: string; identity: string; tone: "ours" | "theirs" | "result"; editable?: boolean; hideHeader?: boolean; disabled?: boolean; onChange?: (value: string) => void; current: number; changes: LineBlock[]; markers?: LineBlock[]; target?: LineBlock; navigation: number };
 export default function ConflictCode(props: Props) {
   const lines = createMemo(() => { const result = props.editable ? [] : textLines(props.text); return result.length ? result : [""]; });
   const changes = () => props.changes;
@@ -63,7 +63,7 @@ export default function ConflictCode(props: Props) {
   createEffect(on(() => [props.current, props.navigation], () => queueMicrotask(navigate)));
   const changeClass = () => props.tone === "ours" ? "bg-error text-error-foreground" : props.tone === "theirs" ? "bg-success text-success-foreground" : "bg-info text-info-foreground";
   return <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-background" role="region" aria-label={props.label}>
-    <Show when={props.editable}><div class="flex h-control-compact shrink-0 items-center border-b px-3 text-xs font-medium">{props.label}</div></Show>
+    <Show when={props.editable && !props.hideHeader}><div class="flex h-control-compact shrink-0 items-center border-b px-3 text-xs font-medium">{props.label}</div></Show>
     <div ref={element => { host = element; }} class="relative min-h-0 flex-1 overflow-hidden">
       <Show when={props.editable} fallback={
         <div ref={element => { scroll = element; }} onScroll={event => setTop(event.currentTarget.scrollTop)} class="h-full overflow-auto font-mono text-diff leading-diff" tabindex="0" aria-label={props.label}>
