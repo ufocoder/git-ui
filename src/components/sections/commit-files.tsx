@@ -6,13 +6,13 @@ import DirectoryDiffView from "./directory-diff-view";
 import { filesInDirectory } from "~/lib/file-tree";
 import { locale, t } from "~/lib/i18n";
 import { Show, createEffect, createSignal, onCleanup, on, createMemo } from "solid-js";
-import { git, type Commit, type CommitFile, type FileDiff } from "~/lib/git";
+import { git, type Commit, type CommitDetails, type CommitFile, type FileDiff } from "~/lib/git";
 import { Resizable, ResizablePanel, ResizableHandle } from "~/components/ui/resizable";
 import FileDiffView from "~/components/sections/file-diff-view";
 
 import ChangedFilesBrowser from "./changed-files-browser";
 
-export default function CommitFiles(props: { commit: Commit; stash?: boolean; disabled: boolean }) {
+export default function CommitFiles(props: { commit: Commit; stash?: boolean; loadStashDetails?: (id: string) => Promise<CommitDetails>; disabled: boolean }) {
   const project = useLayoutScope();
   const [presentation, setPresentation] = createSignal(readFilePresentation());
   const [message, setMessage] = createSignal("");
@@ -33,7 +33,7 @@ export default function CommitFiles(props: { commit: Commit; stash?: boolean; di
     const request = ++generation;
     diffRequest++; setDiff(undefined); setOpening(false);
     setSelectedDirectory(""); setMessage(props.commit.subject); setFiles([]); setSelectedFile(""); setLoading(true); setError("");
-    void (props.stash ? git.getStashDetails(hash) : git.getCommitDetails(hash))
+    void (props.stash ? (props.loadStashDetails ?? git.getStashDetails)(hash) : git.getCommitDetails(hash))
       .then(result => { if (request === generation) { setFiles(result.files); setMessage(result.message); } })
       .catch(e => { if (request === generation) setError(String(e)); })
       .finally(() => { if (request === generation) setLoading(false); });
@@ -51,10 +51,16 @@ export default function CommitFiles(props: { commit: Commit; stash?: boolean; di
     } catch { /* The Git API reports failures in the terminal. */ }
     finally { if (request === diffRequest) setOpening(false); }
   }
+  const FileBrowser = () => <ChangedFilesBrowser presentation={presentation()} onPresentationChange={value => { setPresentation(value); saveFilePresentation(value); }}
+            loading={loading()} error={error()} commit={props.commit.hash} files={files()} selectedPath={selectedDirectory() || selectedFile()} disabled={props.disabled} onSelect={file => void openFile(file)}
+            onSelectDirectory={path => { if (!props.disabled) { diffRequest++; setOpening(false); setDiff(undefined); setSelectedFile(""); setSelectedDirectory(path); } }} />;
+  createEffect(on(() => [files(), props.disabled] as const, ([current, disabled]) => {
+    if (props.stash && !disabled && current.length && !selectedFile() && !selectedDirectory()) void openFile(current[0]);
+  }));
   return (
-    <Resizable layoutId={props.stash ? "stash.details" : "history.details"} orientation="horizontal" initialSizes={[0.5, 0.5]} class="min-h-0 min-w-0">
-      <ResizablePanel minSize={0.2} class="min-h-0 min-w-0 overflow-hidden">
-        <Resizable layoutId={props.stash ? "stash.details.files" : "history.details.files"} orientation="vertical" initialSizes={[0.6, 0.4]} class="panel-surface min-h-0">
+    <Resizable layoutId={props.stash ? "stash.review" : "history.details"} orientation={props.stash ? "vertical" : "horizontal"} initialSizes={props.stash ? [0.3, 0.7] : [0.5, 0.5]} class="min-h-0 min-w-0">
+      <ResizablePanel minSize={0.2} class="flex min-h-0 min-w-0 flex-col overflow-hidden">
+        <Show when={!props.stash} fallback={<FileBrowser />}><Resizable layoutId={props.stash ? "stash.details.files" : "history.details.files"} orientation="vertical" initialSizes={[0.6, 0.4]} class="panel-surface min-h-0">
           <ResizablePanel minSize={0.25} class="flex min-h-0 flex-col overflow-hidden" aria-label={t("details.title")}>
           <PanelHeader class="px-4"><h2>{props.stash ? t("stash.entry") : props.commit.uncommitted ? t("details.uncommitted") : t("details.selected")}</h2></PanelHeader>
           <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4">
@@ -69,12 +75,10 @@ export default function CommitFiles(props: { commit: Commit; stash?: boolean; di
           </ResizablePanel>
           <ResizableHandle withHandle aria-label={t("details.resize-files")} />
           <ResizablePanel minSize={0.2} class="flex min-h-0 flex-col overflow-hidden">
-          <ChangedFilesBrowser presentation={presentation()} onPresentationChange={value => { setPresentation(value); saveFilePresentation(value); }}
-            loading={loading()} error={error()} commit={props.commit.hash} files={files()} selectedPath={selectedDirectory() || selectedFile()} disabled={props.disabled} onSelect={file => void openFile(file)}
-            onSelectDirectory={path => { if (!props.disabled) { diffRequest++; setOpening(false); setDiff(undefined); setSelectedFile(""); setSelectedDirectory(path); } }} />
+          <FileBrowser />
 
           </ResizablePanel>
-        </Resizable>
+        </Resizable></Show>
       </ResizablePanel>
       <ResizableHandle withHandle aria-label={t("details.resize")} />
       <ResizablePanel minSize={0.25} class="min-h-0 min-w-0 overflow-hidden">

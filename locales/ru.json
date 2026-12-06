@@ -752,5 +752,11 @@
   "setup.clone-receiving": "Получение объектов",
   "setup.clone-resolving": "Обработка изменений",
   "setup.clone-checkout": "Подготовка файлов",
-  "setup.clone-items": "{count} из {total}"
+  "setup.clone-items": "{count} из {total}",
+  "stash.apply-and-delete": "Применить и удалить",
+  "stash.pop-description": "Применить изменения к текущей ветке и удалить запись только после успешного применения. При конфликте запись сохранится.",
+  "stash.unknown-branch": "Ветка неизвестна",
+  "stash.file-count": "Файлов: {count}",
+  "stash.count-loading": "Файлы: …",
+  "stash.actions-hint": "«Применить» оставит запись в Stash. «Применить и удалить» уберёт её только после успешного применения."
 }

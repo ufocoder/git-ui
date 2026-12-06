@@ -278,3 +278,30 @@ fn stash_preserves_untracked_when_excluded_and_saved_object_after_conflict() {
         .is_err()
     );
 }
+
+#[test]
+fn apply_and_drop_removes_only_the_successfully_applied_entry() {
+    let repo = commit_operation_repo();
+    let head = git(&repo.0, &["rev-parse", "HEAD"]).unwrap();
+    std::fs::write(repo.0.join("file.txt"), "saved change").unwrap();
+    let saved = stash::run(&repo.0, stash::StashAction::Save { message: "older".into(), include_untracked: true }).unwrap();
+    let id = saved.stashes[0].id.clone();
+    std::fs::write(repo.0.join("another.txt"), "newer").unwrap();
+    let newer = stash::run(&repo.0, stash::StashAction::Save { message: "newer".into(), include_untracked: true }).unwrap().stashes[0].id.clone();
+    let applied = stash::run(&repo.0, stash::StashAction::ApplyAndDrop { id, restore_index: true }).unwrap();
+    assert_eq!(applied.stashes.len(), 1);
+    assert_eq!(applied.stashes[0].id, newer);
+    assert_eq!(std::fs::read_to_string(repo.0.join("file.txt")).unwrap(), "saved change");
+    assert_eq!(git(&repo.0, &["rev-parse", "HEAD"]).unwrap(), head);
+}
+
+#[test]
+fn apply_and_drop_keeps_the_stash_when_application_conflicts() {
+    let repo = commit_operation_repo();
+    std::fs::write(repo.0.join("file.txt"), "saved change").unwrap();
+    let id = stash::run(&repo.0, stash::StashAction::Save { message: "keep on conflict".into(), include_untracked: true }).unwrap().stashes[0].id.clone();
+    commit_file(&repo, "new head", "New HEAD");
+    assert!(stash::run(&repo.0, stash::StashAction::ApplyAndDrop { id: id.clone(), restore_index: false }).is_err());
+    assert_eq!(stash::list(&repo.0).unwrap()[0].id, id);
+    assert!(!read_history(&repo.0).unwrap().conflicts.is_empty());
+}

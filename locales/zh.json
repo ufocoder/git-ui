@@ -752,5 +752,11 @@
   "setup.clone-receiving": "正在接收对象",
   "setup.clone-resolving": "正在处理差异",
   "setup.clone-checkout": "正在准备文件",
-  "setup.clone-items": "{count} / {total}"
+  "setup.clone-items": "{count} / {total}",
+  "stash.apply-and-delete": "应用并删除",
+  "stash.pop-description": "将保存的更改应用到当前分支，仅在成功后删除此 Stash。如果发生冲突，将保留该记录。",
+  "stash.unknown-branch": "未知分支",
+  "stash.file-count": "{count} 个文件",
+  "stash.count-loading": "文件：…",
+  "stash.actions-hint": "“应用”会保留 Stash。“应用并删除”仅在成功应用后移除该记录。"
 }

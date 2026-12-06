@@ -752,5 +752,11 @@
   "setup.clone-receiving": "Receiving objects",
   "setup.clone-resolving": "Resolving deltas",
   "setup.clone-checkout": "Preparing files",
-  "setup.clone-items": "{count} of {total}"
+  "setup.clone-items": "{count} of {total}",
+  "stash.apply-and-delete": "Apply and delete",
+  "stash.pop-description": "Apply saved changes to the current branch and remove this stash only after success. If conflicts occur, the stash is kept.",
+  "stash.unknown-branch": "Unknown branch",
+  "stash.file-count": "{count} files",
+  "stash.count-loading": "Files: …",
+  "stash.actions-hint": "Apply keeps the stash. Apply and delete removes it only after successful application."
 }

@@ -41,7 +41,7 @@ function operationName(command: string, args?: Record<string, unknown>): string 
   if (command === "run_commit_operation") return t("operation.title");
   if (command === "stash_project") {
     const kind = (args?.action as StashAction | undefined)?.kind;
-    return kind === "save" ? t("stash.save-changes") : kind === "apply" ? t("stash.apply") : t("stash.delete");
+    return kind === "save" ? t("stash.save-changes") : kind === "apply" || kind === "apply_and_drop" ? t("stash.apply") : t("stash.delete");
   }
   if (command === "switch_project_branch") return t("notice.switch");
   if (command === "create_project_branch" || command === "create_project_branch_at_commit") return t("branch.create");

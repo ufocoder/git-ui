@@ -27,6 +27,10 @@ pub enum StashAction {
         id: String,
         restore_index: bool,
     },
+    ApplyAndDrop {
+        id: String,
+        restore_index: bool,
+    },
     Drop {
         id: String,
         confirmed: bool,
@@ -83,6 +87,7 @@ fn ensure_source_is_not_running(path: &Path) -> Result<(), String> {
 }
 
 pub fn run(path: &Path, action: StashAction) -> Result<ProjectHistory, String> {
+    let drop_after_apply = matches!(&action, StashAction::ApplyAndDrop { .. });
     match action {
         StashAction::Save {
             message,
@@ -119,7 +124,7 @@ pub fn run(path: &Path, action: StashAction) -> Result<ProjectHistory, String> {
             }
             git(path, &args)?;
         }
-        StashAction::Apply { id, restore_index } => {
+        StashAction::Apply { id, restore_index } | StashAction::ApplyAndDrop { id, restore_index } => {
             ensure_source_is_not_running(path)?;
             ensure_no_operation(path)?;
             let entry = selected(path, &id)?;
@@ -130,6 +135,14 @@ pub fn run(path: &Path, action: StashAction) -> Result<ProjectHistory, String> {
             args.push(&entry.id);
             // Applying never drops the saved object, including when Git reports conflicts.
             git(path, &args)?;
+            if drop_after_apply {
+                // Resolve by immutable ID again: another process may have pushed a stash.
+                let current = selected(path, &id)?;
+                if git(path, &["rev-parse", "--verify", &current.reference])?.trim() != id {
+                    return Err(locale::text("stash.missing").into());
+                }
+                git(path, &["stash", "drop", &current.reference])?;
+            }
         }
         StashAction::Drop { id, confirmed } => {
             if !confirmed {
