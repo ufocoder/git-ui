@@ -25,9 +25,12 @@ in Settings afterward.
 ### Cloning a repository
 
 On the final wizard step, choose **Clone repository**, enter its HTTPS or SSH URL,
-select the parent folder, and enter a new folder name. The app creates the folder,
+select the parent folder, and review the folder name suggested from the URL. You
+can edit the name; later URL edits preserve your custom choice. The app creates the folder,
 clones the repository, and opens it after success. An existing destination folder
-is never overwritten. Partial files are kept if cloning fails; use a different
+is never overwritten. While cloning, the app shows the current Git stage and
+percentage when Git reports one. **Cancel** stops Git and its child processes.
+The app keeps partial files after cancellation or failure; use a different
 folder name for another attempt or inspect the partial folder first.
 
 Authentication uses Git's existing SSH setup and credential helpers. The app
@@ -137,15 +140,29 @@ service beforehand. Authentication uses your existing SSH or Git credential setu
 ## Stashes and conflicts
 
 Save working changes to a stash, optionally including untracked files. Inspect,
-apply, or delete stash entries; deletion requires confirmation. Empty Stash and
-Conflicts modes are disabled.
+apply, or delete stash entries; deletion requires confirmation. Empty Stash mode
+is disabled.
 
-The dedicated conflict mode shows current and incoming versions and an editable
-result. Changed lines are highlighted relative to the common ancestor. Each pane
-has previous/next change navigation; click its counter to jump to the current
-block. Unresolved conflict regions are highlighted in the result. Saving the result stages the file. Continue or abort the active Git
-operation from the interface. Binary files, symbolic links, and files larger than
-2 MB support choosing a version; resolve submodule conflicts with external tools.
+The Stash list shows the source branch, save date, and file count. Selecting a
+record shows its files above the diff; the first file opens automatically.
+**Apply Stash** keeps the saved entry. **Apply and delete** removes only that entry
+after successful application; if applying fails or creates conflicts, the entry
+is retained. Both actions let you choose whether to restore the saved staged state.
+
+During a Git operation, **Resolve operation** contains conflict resolution and
+**Review changes** for inspecting and staging files. The ordinary Changes mode
+is disabled until the operation ends. After the last conflict is resolved, the
+workspace switches to reviewing changes. Finish or cancel the operation from
+its banner; cancellation requires confirmation.
+
+The conflict editor shows current and incoming versions and an editable result.
+Changed lines are highlighted relative to the common ancestor. Use the shared
+previous/next navigation to move between blocks. Choose the current, incoming,
+or both versions of an individual marked block, or choose an entire file version.
+Saving stages the file and opens the next conflicting file. If conflict markers
+remain, the app warns before saving and requires explicit confirmation to keep them.
+Binary files, symbolic links, and files larger than 2 MB support choosing a
+version; resolve submodule conflicts with external tools.
 
 ## Workspace and shortcuts
 
