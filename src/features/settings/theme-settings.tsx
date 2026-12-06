@@ -1,12 +1,21 @@
-import { For, Show } from "solid-js";
+import { For, Show, createEffect, on, onCleanup } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { DialogFooter } from "~/components/ui/dialog";
 import ThemePreview from "~/components/sections/theme-preview";
 import { themes, theme, saveTheme } from "~/lib/theme-preferences";
 import { t } from "~/lib/i18n";
 
-export function ThemeGallery(props: { draft: string; select: (theme: string) => void; name?: string }) {
-  return <fieldset class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+export function ThemeGallery(props: { draft: string; select: (theme: string) => void; name?: string; active?: boolean }) {
+  let gallery!: HTMLFieldSetElement;
+  createEffect(on(() => props.active ?? true, active => {
+    if (!active) return;
+    // Wait until the tab/step is laid out; never steal keyboard focus.
+    const frame = requestAnimationFrame(() => {
+      gallery.querySelector<HTMLInputElement>("input:checked")?.closest("label")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  }));
+  return <fieldset ref={element => { gallery = element; }} class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
       <legend class="sr-only">{t("theme.title")}</legend>
       <For each={themes}>{item => (
         <label class="relative min-w-0 cursor-pointer">
@@ -34,9 +43,9 @@ export function ThemeGallery(props: { draft: string; select: (theme: string) => 
     </fieldset>;
 }
 
-export default function ThemeSettings(props: { draft: string; select: (theme: string) => void }) {
+export default function ThemeSettings(props: { draft: string; select: (theme: string) => void; active?: boolean }) {
   return <>
-    <div class="min-h-0 flex-1 overflow-y-auto pb-4 pr-2"><ThemeGallery draft={props.draft} select={props.select} /></div>
+    <div class="min-h-0 flex-1 overflow-y-auto pb-4 pr-2"><ThemeGallery draft={props.draft} select={props.select} active={props.active} /></div>
     <DialogFooter class="shrink-0 gap-2 border-t bg-background pt-3">
       <Button type="button" disabled={props.draft === theme()} onClick={() => saveTheme(props.draft)}>{t("theme.apply")}</Button>
     </DialogFooter>

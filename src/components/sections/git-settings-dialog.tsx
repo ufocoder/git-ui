@@ -38,7 +38,7 @@ export default function GitSettingsDialog(props: { hasProject: boolean; reposito
           <AppearanceSettings pending={languagePending()} setPending={setLanguagePending} />
         </TabsContent>
         <TabsContent value="themes" class="flex min-h-0 flex-1 flex-col overflow-hidden px-1 outline-none">
-          <ThemeSettings draft={draftTheme()} select={setDraftTheme} />
+          <ThemeSettings draft={draftTheme()} select={setDraftTheme} active={props.open && activeTab() === "themes"} />
         </TabsContent></Show>
         <TabsContent value="git" class="flex min-h-0 flex-1 flex-col overflow-hidden px-1 outline-none">
           <GitConfigForm form={form} repositoryOnly={props.repositoryOnly} hasProject={props.hasProject} onClose={props.onClose} />
