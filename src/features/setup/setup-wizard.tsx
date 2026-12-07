@@ -146,9 +146,9 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
           <p class="pt-2 text-xs text-muted-foreground">{t("setup.project-later")}</p>
         </div>}>
           <Show when={cloneId() || cancelled()} fallback={<form id="setup-clone" class="space-y-3" onSubmit={event => void clone(event)}>
-            <TextField value={url()} onChange={changeUrl} disabled={pending()}><TextFieldLabel>{t("setup.clone-url")}</TextFieldLabel><TextFieldInput required autocomplete="off" placeholder="https://github.com/owner/project.git" /></TextField>
+            <TextField value={url()} onChange={changeUrl} disabled={pending()}><TextFieldLabel>{t("setup.clone-url")}</TextFieldLabel><TextFieldInput id="setup-clone-url" required autocomplete="off" placeholder="https://github.com/owner/project.git" /></TextField>
             <div class="space-y-1"><p class="text-sm">{t("setup.clone-parent")}</p><Button variant="outline" class="h-auto w-full justify-start whitespace-normal break-all text-left" disabled={pending()} onClick={() => void chooseParent()}>{parent() || t("setup.choose-folder")}</Button></div>
-            <TextField value={folder()} onChange={value => { setFolderEdited(true); setFolder(value); }} disabled={pending()}><TextFieldLabel>{t("setup.clone-folder")}</TextFieldLabel><TextFieldInput required autocomplete="off" /></TextField>
+            <TextField value={folder()} onChange={value => { setFolderEdited(true); setFolder(value); }} disabled={pending()}><TextFieldLabel>{t("setup.clone-folder")}</TextFieldLabel><TextFieldInput id="setup-clone-folder" required autocomplete="off" /></TextField>
             <p class="text-xs text-muted-foreground">{folderEdited() ? t("setup.folder-custom") : t("setup.folder-auto")}</p>
             <p class="text-xs text-muted-foreground">{t("setup.clone-note")}</p>
           </form>}>

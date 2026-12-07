@@ -60,26 +60,26 @@ export async function runSetupScenarios(ctx) {
  await restartFresh();await click(exact('Set up'));
  for(const number of [1,2,3]){await step(number);await click(exact('Skip'));}
  await step(4);await click('//button[starts-with(normalize-space(.),"Clone repository")]');
- await fill('#setup-clone input[autocomplete="off"]',repo,'css selector');
+ await fill('#setup-clone-url',repo,'css selector');
  await click(exact('Choose folder'));
  await exec('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',resolve('tests/native/select-folder.ps1'),'-AppPath',app,'-Folder',root],{timeout:30000});
  await element(`//button[contains(normalize-space(.),${JSON.stringify(root.split(/[\\/]/).pop())})]`);
- const nameField='//input[ancestor::*[@id="setup-clone"] and @required][last()]';
+ const nameField='//*[@id="setup-clone-folder"]';
  const value=async selector=>command(`/element/${await element(selector)}/property/value`);
  assert.equal(await value(nameField),'smoke-project','clone name is suggested from the URL');
  await fill(nameField,'manual-name');
- await fill('#setup-clone input[autocomplete="off"]',repo+'.git','css selector');
+ await fill('#setup-clone-url',repo+'.git','css selector');
  assert.equal(await value(nameField),'manual-name','editing URL must preserve a custom folder name');
  // A silent loopback remote keeps the process alive long enough to cancel through UI.
  const server=createServer(()=>{});server.listen(0,'127.0.0.1');await once(server,'listening');
  try {
-  await fill('#setup-clone input[autocomplete="off"]',`http://127.0.0.1:${server.address().port}/waiting.git`,'css selector');
+  await fill('#setup-clone-url',`http://127.0.0.1:${server.address().port}/waiting.git`,'css selector');
   await fill(nameField,'cancelled-clone');await click(exact('Clone repository'));
   await click(exact('Cancel'));await element('//*[@role="status" and normalize-space(.)="Clone cancelled"]');
   await screenshot('setup-clone-cancelled');await click(exact('Back'));
  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
- await fill('#setup-clone input[autocomplete="off"]',repo,'css selector');
- await fill('//input[ancestor::*[@id="setup-clone"] and @required][last()]','wizard-clone');
+ await fill('#setup-clone-url',repo,'css selector');
+ await fill(nameField,'wizard-clone');
  await click(exact('Clone repository'));
  await element('//button[@aria-label="Switch project: wizard-clone"]');
  const cloned=join(root,'wizard-clone');
