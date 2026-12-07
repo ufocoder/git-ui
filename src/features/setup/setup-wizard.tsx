@@ -130,8 +130,8 @@ export default function SetupWizard(props: { onComplete: (action: "home" | "open
         <Show when={step() === 2}><div class="space-y-4">
           <p class="text-xs text-muted-foreground">{t("git-settings.global")}</p>
           <Show when={!settings() && !pending()}><Button variant="outline" onClick={() => void loadIdentity()}>{t("setup.retry")}</Button></Show>
-          <TextField value={name()} onChange={setName} disabled={pending() || !settings()}><TextFieldLabel>{t("git-settings.author")}</TextFieldLabel><TextFieldInput autocomplete="name" /></TextField>
-          <TextField value={email()} onChange={setEmail} disabled={pending() || !settings()}><TextFieldLabel>{t("git-settings.email")}</TextFieldLabel><TextFieldInput type="email" autocomplete="email" /></TextField>
+          <TextField value={name()} onChange={setName} disabled={pending() || !settings()}><TextFieldLabel>{t("git-settings.author")}</TextFieldLabel><TextFieldInput id="setup-author-name" autocomplete="name" /></TextField>
+          <TextField value={email()} onChange={setEmail} disabled={pending() || !settings()}><TextFieldLabel>{t("git-settings.email")}</TextFieldLabel><TextFieldInput id="setup-author-email" type="email" autocomplete="email" /></TextField>
           <p class="text-xs text-muted-foreground">{t("setup.identity-note")}</p>
         </div></Show>
         <Show when={step() === 3}><Show when={cloning()} fallback={<div class="space-y-3">

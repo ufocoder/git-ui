@@ -38,8 +38,12 @@ export async function runSetupScenarios(ctx) {
  assert.ok(themes.length>1,'theme gallery must offer multiple themes');
  await click('//input[@name="setup-color-theme" and @value="dark"]/..');
  await screenshot('setup-theme-gallery');await click(exact('Continue'));await step(3);
- await fill('input[autocomplete="name"]','Native Wizard Author','css selector');
- await fill('input[autocomplete="email"]','wizard@example.com','css selector');
+ for(const [id,autocomplete] of [['setup-author-name','name'],['setup-author-email','email']]){
+  const field=await element(`#${id}`,'css selector');
+  assert.equal(await command(`/element/${field}/attribute/autocomplete`),autocomplete,'explicit autocomplete must override the shared default');
+ }
+ await fill('#setup-author-name','Native Wizard Author','css selector');
+ await fill('#setup-author-email','wizard@example.com','css selector');
  await click(exact('Save and continue'));await step(4);
  assert.equal(git(root,'config','--global','--get','user.name'),'Native Wizard Author');
  assert.equal(git(root,'config','--global','--get','user.email'),'wizard@example.com');

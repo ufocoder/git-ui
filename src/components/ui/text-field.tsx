@@ -1,4 +1,4 @@
-import type { ValidComponent } from "solid-js"
+import type { JSX, ValidComponent } from "solid-js"
 import { mergeProps, splitProps } from "solid-js"
 
 import type { PolymorphicProps } from "@kobalte/core"
@@ -22,6 +22,7 @@ const TextField = <T extends ValidComponent = "div">(
 type TextFieldInputProps<T extends ValidComponent = "input"> =
   TextFieldPrimitive.TextFieldInputProps<T> & {
     class?: string | undefined
+    autocomplete?: JSX.InputHTMLAttributes<HTMLInputElement>["autocomplete"]
     type?:
       | "button"
       | "checkbox"
@@ -50,7 +51,7 @@ type TextFieldInputProps<T extends ValidComponent = "input"> =
 const TextFieldInput = <T extends ValidComponent = "input">(
   rawProps: PolymorphicProps<T, TextFieldInputProps<T>>
 ) => {
-  const props = mergeProps<TextFieldInputProps<T>[]>({ type: "text" }, rawProps)
+  const props = mergeProps<TextFieldInputProps<T>[]>({ type: "text", autocomplete: "off" }, rawProps)
   const [local, others] = splitProps(props as TextFieldInputProps, ["type", "class"])
   return (
     <TextFieldPrimitive.Input
@@ -63,7 +64,6 @@ const TextFieldInput = <T extends ValidComponent = "input">(
       spellcheck={false}
       autocorrect="off"
       autocapitalize="off"
-      autocomplete="off"
     />
   )
 }
