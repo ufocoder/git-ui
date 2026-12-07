@@ -50,6 +50,26 @@ while ([DateTime]::UtcNow -lt $deadline) {
 if (-not $dialog) {
     throw "Native folder picker did not open. Test app PIDs: $($processIds -join ', '). Windows: $($observed -join '; ')"
 }
+# Retain the native UI structure as evidence; WebDriver screenshots contain only
+# the webview and cannot show the Windows picker itself.
+$evidence = Join-Path (Get-Location) 'test-results/native'
+New-Item -ItemType Directory -Force -Path $evidence | Out-Null
+$nodes = $dialog.FindAll([System.Windows.Automation.TreeScope]::Subtree, [System.Windows.Automation.Condition]::TrueCondition)
+$tree = @()
+foreach ($node in $nodes) {
+    try {
+        $tree += [PSCustomObject]@{ Name=$node.Current.Name; Id=$node.Current.AutomationId; Type=$node.Current.ControlType.ProgrammaticName; Class=$node.Current.ClassName; Handle=$node.Current.NativeWindowHandle; Patterns=@($node.GetSupportedPatterns() | ForEach-Object { $_.ProgrammaticName }) }
+    } catch { }
+}
+$tree | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $evidence 'folder-picker-tree.json')
+Add-Type -AssemblyName System.Drawing
+$bounds = $dialog.Current.BoundingRectangle
+$bitmap = New-Object System.Drawing.Bitmap ([int]$bounds.Width), ([int]$bounds.Height)
+$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+try {
+    $graphics.CopyFromScreen([int]$bounds.X, [int]$bounds.Y, 0, 0, $bitmap.Size)
+    $bitmap.Save((Join-Path $evidence 'folder-picker.png'))
+} finally { $graphics.Dispose(); $bitmap.Dispose() }
 # Use the common dialog's folder-name field directly. Keyboard shortcuts and
 # clipboard input depend on an interactive foreground desktop in CI.
 $deadline = [DateTime]::UtcNow.AddSeconds(15)
