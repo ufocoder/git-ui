@@ -11,6 +11,33 @@ using System.Text;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 public static class NativePickerPath {
+    delegate bool EnumChildProc(IntPtr window, IntPtr param);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumChildProc callback, IntPtr param);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, string text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+    public static IntPtr Control(IntPtr dialog, int id, string className) {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(dialog, (window, param) => {
+            var name = new StringBuilder(256);
+            GetClassName(window, name, name.Capacity);
+            if (GetDlgCtrlID(window) == id && name.ToString() == className) { found = window; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static void SetPath(IntPtr edit, string path) {
+        IntPtr result;
+        if (SendMessageTimeout(edit, 0x000C, IntPtr.Zero, path, 2, 5000, out result) == IntPtr.Zero || result == IntPtr.Zero)
+            throw new IOException("Folder field rejected the path");
+        var text = new StringBuilder(32768);
+        GetWindowText(edit, text, text.Capacity);
+        if (text.ToString() != path) throw new IOException("Folder field value does not match the test folder");
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandle(SafeFileHandle file, StringBuilder path, uint size, uint flags);
     public static string Canonical(string path) {
@@ -70,39 +97,19 @@ try {
     $graphics.CopyFromScreen([int]$bounds.X, [int]$bounds.Y, 0, 0, $bitmap.Size)
     $bitmap.Save((Join-Path $evidence 'folder-picker.png'))
 } finally { $graphics.Dispose(); $bitmap.Dispose() }
-# Use the common dialog's folder-name field directly. Keyboard shortcuts and
-# clipboard input depend on an interactive foreground desktop in CI.
+# UIA exposes the shell view but may omit the HWND-based bottom controls.
+# edt1 (1152) and IDOK (1) are standard common-dialog control identifiers.
 $deadline = [DateTime]::UtcNow.AddSeconds(15)
-$field = $null
-$observedFields = @()
+$handle = [IntPtr]$dialog.Current.NativeWindowHandle
+$field = [IntPtr]::Zero
+$select = [IntPtr]::Zero
 while ([DateTime]::UtcNow -lt $deadline) {
-    $edits = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
-    $observedFields = @()
-    foreach ($edit in $edits) {
-        $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($edit)
-        $id = $edit.Current.AutomationId
-        $parentId = if ($parent) { $parent.Current.AutomationId } else { '' }
-        $observedFields += "id=$id parent=$parentId name=$($edit.Current.Name)"
-        if (($id -in @('1148', '1152') -or $parentId -in @('1148', '1152') -or $edit.Current.Name -match '^(Folder|Folder name|File name):?$') -and $edit.Current.IsEnabled) {
-            $pattern = $null
-            if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern) -and -not $pattern.Current.IsReadOnly) { $field = $edit; break }
-        }
-    }
-    if ($field) { break }
+    $field = [NativePickerPath]::Control($handle, 1152, 'Edit')
+    $select = [NativePickerPath]::Control($handle, 1, 'Button')
+    if ($field -ne [IntPtr]::Zero -and $select -ne [IntPtr]::Zero) { break }
     Start-Sleep -Milliseconds 100
 }
-if (-not $field) { throw "Folder name field not found. Fields: $($observedFields -join '; ')" }
-$value = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-$value.SetValue([IO.Path]::GetFullPath($Folder))
-$select = $null
-while ([DateTime]::UtcNow -lt $deadline) {
-    $buttons = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
-    foreach ($button in $buttons) {
-        if ($button.Current.AutomationId -eq '1' -and $button.Current.IsEnabled) { $select = $button; break }
-    }
-    if ($select) { break }
-    Start-Sleep -Milliseconds 100
-}
-if (-not $select) { throw 'Select folder button was not available.' }
-$invoke = $select.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-$invoke.Invoke()
+if ($field -eq [IntPtr]::Zero -or $select -eq [IntPtr]::Zero) { throw 'Native folder field or Select Folder button was not available.' }
+[NativePickerPath]::SetPath($field, [IO.Path]::GetFullPath($Folder))
+# BM_CLICK targets this verified dialog's button, without requiring global focus.
+if (-not [NativePickerPath]::PostMessage($select, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Select Folder click could not be posted.' }
