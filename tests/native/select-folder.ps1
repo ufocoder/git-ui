@@ -2,7 +2,6 @@ param([Parameter(Mandatory=$true)][string]$AppPath, [Parameter(Mandatory=$true)]
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
-Add-Type -AssemblyName System.Windows.Forms
 # Windows may report the same executable with a long-path prefix or an 8.3 path.
 # Compare file identity through GetFinalPathNameByHandle instead of path spelling.
 Add-Type @'
@@ -12,9 +11,6 @@ using System.Text;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 public static class NativePickerPath {
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
-    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandle(SafeFileHandle file, StringBuilder path, uint size, uint flags);
     public static string Canonical(string path) {
@@ -54,49 +50,30 @@ while ([DateTime]::UtcNow -lt $deadline) {
 if (-not $dialog) {
     throw "Native folder picker did not open. Test app PIDs: $($processIds -join ', '). Windows: $($observed -join '; ')"
 }
-# Give navigation its own timeout after waiting for the dialog to open.
-$deadline = [DateTime]::UtcNow.AddSeconds(20)
-# A dialog container need not implement keyboard focus through UI Automation.
-# Activate its native window, then let Alt+D focus the address control itself.
-$handle = [IntPtr]$dialog.Current.NativeWindowHandle
-if ($handle -eq [IntPtr]::Zero) { throw 'Folder picker has no native window handle.' }
-[void][NativePickerPath]::ShowWindow($handle, 9)
+# Use the common dialog's folder-name field directly. Keyboard shortcuts and
+# clipboard input depend on an interactive foreground desktop in CI.
+$deadline = [DateTime]::UtcNow.AddSeconds(15)
+$field = $null
+$observedFields = @()
 while ([DateTime]::UtcNow -lt $deadline) {
-    [void][NativePickerPath]::SetForegroundWindow($handle)
-    if ([NativePickerPath]::GetForegroundWindow() -eq $handle) { break }
-    Start-Sleep -Milliseconds 100
-}
-if ([NativePickerPath]::GetForegroundWindow() -ne $handle) { throw 'Folder picker could not be activated; refusing to send keys to another window.' }
-[System.Windows.Forms.SendKeys]::SendWait('%d')
-$address = $null
-while ([DateTime]::UtcNow -lt $deadline) {
-    $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-    if ($focused -and $processIds -contains $focused.Current.ProcessId -and $focused.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) {
-        $address = $focused; break
+    $edits = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))
+    $observedFields = @()
+    foreach ($edit in $edits) {
+        $parent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($edit)
+        $id = $edit.Current.AutomationId
+        $parentId = if ($parent) { $parent.Current.AutomationId } else { '' }
+        $observedFields += "id=$id parent=$parentId name=$($edit.Current.Name)"
+        if (($id -in @('1148', '1152') -or $parentId -in @('1148', '1152') -or $edit.Current.Name -match '^(Folder|Folder name|File name):?$') -and $edit.Current.IsEnabled) {
+            $pattern = $null
+            if ($edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern) -and -not $pattern.Current.IsReadOnly) { $field = $edit; break }
+        }
     }
+    if ($field) { break }
     Start-Sleep -Milliseconds 100
 }
-if (-not $address) { throw 'Folder picker address field did not receive focus.' }
-$value = $address.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+if (-not $field) { throw "Folder name field not found. Fields: $($observedFields -join '; ')" }
+$value = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
 $value.SetValue([IO.Path]::GetFullPath($Folder))
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-# Breadcrumb toolbar names differ across Windows builds and locales. The unique
-# fixture leaf is sufficient; the caller also verifies the returned full path.
-$leaf = [IO.Path]::GetFileName($Folder.TrimEnd('\', '/'))
-$atFolder = $false
-$names = @()
-while ([DateTime]::UtcNow -lt $deadline) {
-    $toolbars = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolBar)))
-    $names = @()
-    foreach ($toolbar in $toolbars) {
-        $names += $toolbar.Current.Name
-        if ($toolbar.Current.Name.IndexOf($leaf, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $atFolder = $true; break }
-    }
-    if ($atFolder) { break }
-    Start-Sleep -Milliseconds 100
-}
-if (-not $atFolder) { throw "Folder picker did not navigate to '$leaf'. Toolbars: $($names -join '; ')" }
-$deadline = [DateTime]::UtcNow.AddSeconds(10)
 $select = $null
 while ([DateTime]::UtcNow -lt $deadline) {
     $buttons = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
