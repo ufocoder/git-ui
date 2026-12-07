@@ -15,9 +15,10 @@ public static class NativePickerPath {
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumChildProc callback, IntPtr param);
     [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, string text, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, StringBuilder text, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
     public static IntPtr Control(IntPtr dialog, int id, string className) {
         IntPtr found = IntPtr.Zero;
@@ -34,7 +35,8 @@ public static class NativePickerPath {
         if (SendMessageTimeout(edit, 0x000C, IntPtr.Zero, path, 2, 5000, out result) == IntPtr.Zero || result == IntPtr.Zero)
             throw new IOException("Folder field rejected the path");
         var text = new StringBuilder(32768);
-        GetWindowText(edit, text, text.Capacity);
+        if (SendMessageTimeout(edit, 0x000D, (IntPtr)text.Capacity, text, 2, 5000, out result) == IntPtr.Zero)
+            throw new IOException("Cannot read the folder field");
         if (text.ToString() != path) throw new IOException("Folder field value does not match the test folder");
     }
 
