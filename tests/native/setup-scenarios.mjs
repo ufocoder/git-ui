@@ -37,6 +37,7 @@ export async function runSetupScenarios(ctx) {
  const themes=await command('/elements',{using:'css selector',value:'input[name="setup-color-theme"]'});
  assert.ok(themes.length>1,'theme gallery must offer multiple themes');
  await click('//input[@name="setup-color-theme" and @value="dark"]/..');
+ await until(async()=>await command('/execute/sync',{script:'return document.documentElement.dataset.theme === "dark" && localStorage.getItem("git-ui.theme") === "dark";',args:[]}), 'dark theme applied and persisted before restart');
  await screenshot('setup-theme-gallery');await click(exact('Continue'));await step(3);
  for(const [id,autocomplete] of [['setup-author-name','name'],['setup-author-email','email']]){
   const field=await element(`#${id}`,'css selector');

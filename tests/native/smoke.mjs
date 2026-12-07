@@ -17,6 +17,9 @@ const repo=join(root,'smoke-project'), second=join(root,'history-project');
 const artifacts=resolve('test-results/native');await mkdir(artifacts,{recursive:true});
 const globalConfig=join(root,'gitconfig');await writeFile(globalConfig,'');
 const testEnvironment={...process.env,GIT_CONFIG_GLOBAL:globalConfig,GIT_CONFIG_NOSYSTEM:'1',GIT_TERMINAL_PROMPT:'0'};
+// Reuse one isolated browser profile across application restarts. WebDriver
+// otherwise creates a fresh temporary profile and loses localStorage each time.
+const webviewProfile=join(root,'webview-profile');
 const app=resolve(process.env.GIT_UI_E2E_APP??'src-tauri/target/debug/git-ui.exe');
 function git(path,...args){return execFileSync('git',['-C',path,...args],{encoding:'utf8',env:testEnvironment}).trim();}
 for(const path of [repo,second]){
@@ -75,7 +78,7 @@ async function switchProject(name){
 }
 
 async function startSession(){
- const created=await request('/session',{capabilities:{alwaysMatch:{browserName:'webview2',pageLoadStrategy:'eager','ms:edgeOptions':{binary:app}}}});
+ const created=await request('/session',{capabilities:{alwaysMatch:{browserName:'webview2',pageLoadStrategy:'eager','ms:edgeOptions':{binary:app,webviewOptions:{userDataFolder:webviewProfile}}}}});
  session=created.sessionId;
 }
 async function stopSession(){
