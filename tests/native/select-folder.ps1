@@ -68,22 +68,35 @@ while ([DateTime]::UtcNow -lt $deadline) {
 }
 if ([NativePickerPath]::GetForegroundWindow() -ne $handle) { throw 'Folder picker could not be activated; refusing to send keys to another window.' }
 [System.Windows.Forms.SendKeys]::SendWait('%d')
-# Clipboard avoids interpreting path characters as SendKeys commands.
-Set-Clipboard -Value ([IO.Path]::GetFullPath($Folder))
-[System.Windows.Forms.SendKeys]::SendWait('^v{ENTER}')
-# Wait until the address toolbar reflects the requested folder. Its leaf name is
-# unique to this temporary fixture, even if Windows expands an 8.3 parent path.
+$address = $null
+while ([DateTime]::UtcNow -lt $deadline) {
+    $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+    if ($focused -and $processIds -contains $focused.Current.ProcessId -and $focused.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) {
+        $address = $focused; break
+    }
+    Start-Sleep -Milliseconds 100
+}
+if (-not $address) { throw 'Folder picker address field did not receive focus.' }
+$value = $address.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+$value.SetValue([IO.Path]::GetFullPath($Folder))
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+# Breadcrumb toolbar names differ across Windows builds and locales. The unique
+# fixture leaf is sufficient; the caller also verifies the returned full path.
 $leaf = [IO.Path]::GetFileName($Folder.TrimEnd('\', '/'))
 $atFolder = $false
+$names = @()
 while ([DateTime]::UtcNow -lt $deadline) {
     $toolbars = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ToolBar)))
+    $names = @()
     foreach ($toolbar in $toolbars) {
-        if ($toolbar.Current.Name.StartsWith('Address:') -and $toolbar.Current.Name.TrimEnd('\', '/').EndsWith($leaf)) { $atFolder = $true; break }
+        $names += $toolbar.Current.Name
+        if ($toolbar.Current.Name.IndexOf($leaf, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $atFolder = $true; break }
     }
     if ($atFolder) { break }
     Start-Sleep -Milliseconds 100
 }
-if (-not $atFolder) { throw 'Folder picker did not navigate to the requested test folder.' }
+if (-not $atFolder) { throw "Folder picker did not navigate to '$leaf'. Toolbars: $($names -join '; ')" }
+$deadline = [DateTime]::UtcNow.AddSeconds(10)
 $select = $null
 while ([DateTime]::UtcNow -lt $deadline) {
     $buttons = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
