@@ -12,6 +12,9 @@ using System.Text;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 public static class NativePickerPath {
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandle(SafeFileHandle file, StringBuilder path, uint size, uint flags);
     public static string Canonical(string path) {
@@ -40,9 +43,9 @@ while ([DateTime]::UtcNow -lt $deadline) {
             if ($processIds -notcontains $window.Current.ProcessId) { continue }
             # The shell may expose its title differently, or nest the owned dialog
             # under the application's window. Do not rely on the English caption.
-            if ($window.Current.ClassName -eq '#32770') { $dialog = $window; break }
+            if ($window.Current.ClassName -eq '#32770' -and -not $window.Current.IsOffscreen -and $window.Current.IsEnabled) { $dialog = $window; break }
             $nested = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, ([System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')))
-            if ($nested -and $processIds -contains $nested.Current.ProcessId) { $dialog = $nested; break }
+            if ($nested -and $processIds -contains $nested.Current.ProcessId -and -not $nested.Current.IsOffscreen -and $nested.Current.IsEnabled) { $dialog = $nested; break }
         } catch [System.Windows.Automation.ElementNotAvailableException] { continue }
     }
     if ($dialog) { break }
@@ -53,7 +56,17 @@ if (-not $dialog) {
 }
 # Give navigation its own timeout after waiting for the dialog to open.
 $deadline = [DateTime]::UtcNow.AddSeconds(20)
-$dialog.SetFocus()
+# A dialog container need not implement keyboard focus through UI Automation.
+# Activate its native window, then let Alt+D focus the address control itself.
+$handle = [IntPtr]$dialog.Current.NativeWindowHandle
+if ($handle -eq [IntPtr]::Zero) { throw 'Folder picker has no native window handle.' }
+[void][NativePickerPath]::ShowWindow($handle, 9)
+while ([DateTime]::UtcNow -lt $deadline) {
+    [void][NativePickerPath]::SetForegroundWindow($handle)
+    if ([NativePickerPath]::GetForegroundWindow() -eq $handle) { break }
+    Start-Sleep -Milliseconds 100
+}
+if ([NativePickerPath]::GetForegroundWindow() -ne $handle) { throw 'Folder picker could not be activated; refusing to send keys to another window.' }
 [System.Windows.Forms.SendKeys]::SendWait('%d')
 # Clipboard avoids interpreting path characters as SendKeys commands.
 Set-Clipboard -Value ([IO.Path]::GetFullPath($Folder))
